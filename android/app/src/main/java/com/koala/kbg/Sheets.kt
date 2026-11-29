@@ -96,37 +96,55 @@ private fun SheetBody(sh: Sheet) {
 internal fun MenuSheet() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var majS by remember { mutableStateOf("installée : v" + BuildConfig.VERSION_NAME) }
-    T("KBG", 20.sp, K.Tx, FontWeight.ExtraBold)
-    T("v" + BuildConfig.VERSION_NAME, 12.sp, K.Tx3, modifier = Modifier.padding(bottom = 6.dp))
-    MenuSec("Banque")
-    MenuItem("Pointer avec la banque", "solde réel et écart") { Nav.open(Sheet.Solde) }
-    MenuItem("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
-    MenuSec("Documents")
-    MenuItem("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "aucun" else "$it bulletin" + (if (it > 1) "s" else "") }) { Nav.close(); Nav.page = "paie" }
-    MenuSec("Données")
-    MenuItem("Sauvegardes", "une par jour · 30 jours") { Nav.open(Sheet.Backups) }
-    MenuItem("Partager une copie", "Drive, Gmail…") { runCatching { Db.shareCopy(ctx) }.onFailure { Nav.notify("Partage impossible", true) } }
-    MenuItem("Importer", "fichier .json") { Nav.close(); Nav.importReq++ }
-    MenuSec("Sécurité")
+    var majS by remember { mutableStateOf("v" + BuildConfig.VERSION_NAME) }
     var lockOn by remember { mutableStateOf(Lock.enabled(ctx)) }
     val dispo = remember { Lock.available(ctx) }
-    MenuItem("Verrouillage par empreinte", if (!dispo) "indisponible" else if (lockOn) "activé ✓" else "désactivé") {
-        if (!dispo) { Nav.notify("Aucune empreinte ni code configuré sur ce téléphone", true); return@MenuItem }
-        lockOn = !lockOn; Lock.setEnabled(ctx, lockOn)
-        if (android.os.Build.VERSION.SDK_INT >= 33) (ctx as? android.app.Activity)?.setRecentsScreenshotEnabled(!lockOn)
-        Nav.notify(if (lockOn) "🔒 Verrouillage activé" else "Verrouillage désactivé")
+    T("KBG", 20.sp, K.Tx, FontWeight.ExtraBold, Modifier.padding(bottom = 2.dp))
+    MenuSec("Banque")
+    MenuGroup {
+        MenuRow("Pointer avec la banque") { Nav.open(Sheet.Solde) }
+        MenuRow("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
+        MenuRow("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "" else "$it" }) { Nav.close(); Nav.page = "paie" }
     }
-    MenuSec("Mise à jour")
-    MenuItem("Rechercher une mise à jour", majS) {
-        majS = "recherche…"
-        scope.launch {
-            val r = runCatching { Updater.check() }
-            r.onSuccess { info ->
-                if (info != null) { Upd.info = info; Upd.hidden = false; majS = "v${info.version} disponible"; Nav.close() }
-                else majS = "à jour (v${BuildConfig.VERSION_NAME}) ✓"
-            }.onFailure { majS = "hors ligne, réessaie" }
+    MenuSec("Données")
+    MenuGroup {
+        MenuRow("Sauvegardes", "30 jours") { Nav.open(Sheet.Backups) }
+        MenuRow("Partager une copie") { runCatching { Db.shareCopy(ctx) }.onFailure { Nav.notify("Partage impossible", true) } }
+        MenuRow("Importer", ".json") { Nav.close(); Nav.importReq++ }
+    }
+    MenuSec("Application")
+    MenuGroup {
+        MenuRow("Verrouillage par empreinte", if (!dispo) "indisponible" else if (lockOn) "activé ✓" else "désactivé") {
+            if (!dispo) { Nav.notify("Aucune empreinte ni code configuré sur ce téléphone", true); return@MenuRow }
+            lockOn = !lockOn; Lock.setEnabled(ctx, lockOn)
+            if (android.os.Build.VERSION.SDK_INT >= 33) (ctx as? android.app.Activity)?.setRecentsScreenshotEnabled(!lockOn)
+            Nav.notify(if (lockOn) "🔒 Verrouillage activé" else "Verrouillage désactivé")
         }
+        MenuRow("Rechercher une mise à jour", majS) {
+            majS = "recherche…"
+            scope.launch {
+                val r = runCatching { Updater.check() }
+                r.onSuccess { info ->
+                    if (info != null) { Upd.info = info; Upd.hidden = false; majS = "v${info.version} disponible"; Nav.close() }
+                    else majS = "à jour (v${BuildConfig.VERSION_NAME}) ✓"
+                }.onFailure { majS = "hors ligne, réessaie" }
+            }
+        }
+    }
+}
+
+/** groupe de lignes de menu dans un seul bloc, séparées par un filet */
+@Composable
+private fun MenuGroup(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Sf2), content = content)
+}
+
+@Composable
+private fun MenuRow(title: String, sub: String = "", onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(title, 14.sp, K.Tx, FontWeight.SemiBold, Modifier.weight(1f))
+        if (sub.isNotEmpty()) T(sub, 12.sp, K.Tx3)
+        T("  ›", 15.sp, K.Tx3)
     }
 }
 
