@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -20,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,44 +47,58 @@ import java.util.Locale
 @Composable
 fun SheetHost() {
     val sh = Nav.sheet ?: return
-    // formulaires : on ne ferme pas en glissant (une saisie ne se perd pas en défilant) ; ✕ ou retour pour fermer
+    // formulaires : fenêtre fixe plein écran (rien ne bouge au défilement) ; ✕ ou retour pour fermer
     val form = sh !is Sheet.Menu && sh !is Sheet.Backups && sh !is Sheet.CreditDetail
-    val formNow = androidx.compose.runtime.rememberUpdatedState(form)
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
-        confirmValueChange = { v -> !(formNow.value && v == androidx.compose.material3.SheetValue.Hidden) })
-    ModalBottomSheet(
-        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !form),
-        dragHandle = {
-            if (!form) BottomSheetDefaults.DragHandle(color = K.Tx3)
-            else Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 8.dp), horizontalArrangement = Arrangement.End) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).clickable { Nav.close() }, contentAlignment = Alignment.Center) {
-                    T("✕", 16.sp, K.Tx2)
+    if (form) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { Nav.close() },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+        ) {
+            Column(Modifier.fillMaxSize().background(K.Sf).systemBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).clickable { Nav.close() }, contentAlignment = Alignment.Center) {
+                        T("✕", 16.sp, K.Tx2)
+                    }
                 }
-            }
-        },
-    ) {
-        androidx.activity.compose.BackHandler(enabled = form) { Nav.close() }
-        key(sh) {
-            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(bottom = 18.dp)) {
-                when (sh) {
-                    Sheet.Menu -> MenuSheet()
-                    Sheet.Solde -> SoldeSheet()
-                    Sheet.Budgets -> BudgetsSheet()
-                    Sheet.Backups -> BackupsSheet()
-                    is Sheet.AddTx -> TxFormSheet(null, sh.sens)
-                    is Sheet.EditTx -> TxFormSheet(sh.id)
-                    is Sheet.RecEdit -> RecEditSheet(sh.id)
-                    is Sheet.RecMonth -> RecMonthSheet(sh.rid, sh.ym)
-                    is Sheet.CreditDetail -> CreditDetailSheet(sh.id)
-                    is Sheet.CreditEdit -> CreditEditSheet(sh.id)
-                    is Sheet.Pioche -> TirageSheet(sh.credId)
-                    is Sheet.PaieEdit -> PaieEditSheet(sh.ym)
-                    Sheet.PaieLot -> PaieLotSheet()
+                key(sh) {
+                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
+                        SheetBody(sh)
+                    }
                 }
             }
         }
+        return
+    }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = K.Tx3) },
+    ) {
+        key(sh) {
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp).padding(bottom = 18.dp)) {
+                SheetBody(sh)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetBody(sh: Sheet) {
+    when (sh) {
+        Sheet.Menu -> MenuSheet()
+        Sheet.Solde -> SoldeSheet()
+        Sheet.Budgets -> BudgetsSheet()
+        Sheet.Backups -> BackupsSheet()
+        is Sheet.AddTx -> TxFormSheet(null, sh.sens)
+        is Sheet.EditTx -> TxFormSheet(sh.id)
+        is Sheet.RecEdit -> RecEditSheet(sh.id)
+        is Sheet.RecMonth -> RecMonthSheet(sh.rid, sh.ym)
+        is Sheet.CreditDetail -> CreditDetailSheet(sh.id)
+        is Sheet.CreditEdit -> CreditEditSheet(sh.id)
+        is Sheet.Pioche -> TirageSheet(sh.credId)
+        is Sheet.PaieEdit -> PaieEditSheet(sh.ym)
+        Sheet.PaieLot -> PaieLotSheet()
     }
 }
 
