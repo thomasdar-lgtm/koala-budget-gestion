@@ -78,6 +78,7 @@ data class St(
     val paie: List<Paie> = emptyList(),
     val ovr: Map<String, String> = emptyMap(),   // ancienne surcharge de catégorie (version web)
     val lastSeen: String? = null,
+    val depart: String? = null,                  // début du suivi : aucune récurrente avant ce mois
     val updatedAt: Long = 0,
 )
 
@@ -170,7 +171,7 @@ object Json {
         return St(
             tx = tx, rec = rec, recDone = months(o.optJSONObject("recDone")), recSkip = months(o.optJSONObject("recSkip")),
             bud = bud, solde = solde, cred = cred, paie = paie, ovr = ovr,
-            lastSeen = o.str("lastSeen"), updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
+            lastSeen = o.str("lastSeen"), depart = o.str("depart"), updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
         )
     }
 
@@ -223,6 +224,7 @@ object Json {
         o.put("xbal", JSONObject())
         s.solde?.let { o.put("solde", JSONObject().put("montant", it.montant).put("date", it.date)) }
         s.lastSeen?.let { o.put("lastSeen", it) }
+        s.depart?.let { o.put("depart", it) }
         o.put("_updatedAt", s.updatedAt)
         return o.toString()
     }

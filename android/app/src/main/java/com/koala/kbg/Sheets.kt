@@ -88,6 +88,7 @@ private fun SheetBody(sh: Sheet) {
     when (sh) {
         Sheet.Menu -> MenuSheet()
         Sheet.Solde -> SoldeSheet()
+        Sheet.Depart -> DepartSheet()
         Sheet.Budgets -> BudgetsSheet()
         Sheet.Backups -> BackupsSheet()
         is Sheet.AddTx -> TxFormSheet(null, sh.sens)
@@ -112,6 +113,7 @@ internal fun MenuSheet() {
     T("v" + BuildConfig.VERSION_NAME, 12.sp, K.Tx3, modifier = Modifier.padding(bottom = 6.dp))
     MenuSec("Banque")
     MenuItem("Pointer avec la banque", "solde réel et écart") { Nav.open(Sheet.Solde) }
+    MenuItem("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
     MenuSec("Documents")
     MenuItem("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "aucun" else "$it bulletin" + (if (it > 1) "s" else "") }) { Nav.close(); Nav.page = "paie" }
     MenuSec("Données")
@@ -453,4 +455,16 @@ internal fun TirageSheet(credId: String) {
         Db.edit { st }; Db.tick()
         Nav.open(Sheet.CreditDetail(c.id)); Nav.notify("💶 ${Logic.fmt(x)} ajoutés à ton compte")
     }
+}
+
+/** début du suivi : rien de récurrent n'est compté avant ce mois */
+@Composable
+internal fun DepartSheet() {
+    var ym by remember { mutableStateOf(Db.s.depart ?: Logic.nextM(Logic.ym(Db.today))) }
+    SheetTitle("Début du suivi", "Les récurrentes ne comptent qu'à partir de ce mois.")
+    MoisPas("Premier mois", ym) { ym = it }
+    Spacer(Modifier.height(10.dp))
+    Btn("Enregistrer") { Db.edit { Logic.setDepart(it, ym) }; Db.tick(); Nav.close(); Nav.notify("Suivi à partir de ${Logic.fmtM(ym)}") }
+    if (Db.s.depart != null) T("Retirer", 13.5.sp, K.Tx2, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
+        .clickable { Db.edit { Logic.setDepart(it, null) }; Db.tick(); Nav.close() }.padding(12.dp), TextAlign.Center)
 }

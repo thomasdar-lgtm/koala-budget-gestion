@@ -95,6 +95,7 @@ data class Ask(val title: String, val text: String, val ok: String, val action: 
 sealed class Sheet {
     data object Menu : Sheet()
     data object Solde : Sheet()
+    data object Depart : Sheet()
     data object Budgets : Sheet()
     data object Backups : Sheet()
     data class AddTx(val sens: String = DEBIT) : Sheet()

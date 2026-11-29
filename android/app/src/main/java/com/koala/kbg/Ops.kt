@@ -298,6 +298,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var carte by remember { mutableStateOf(t0?.carte != false) }
     var rec by remember { mutableStateOf(false) }
     var jour by remember { mutableStateOf(today.dayOfMonth.toString()) }
+    var debut by remember { mutableStateOf(Logic.ym(today).let { m -> s.depart?.takeIf { it > m } ?: m }) }
     val focus = remember { FocusRequester() }
     val habits = remember(sens) { if (t0 == null) Logic.habits(s, sens, today) else emptyList() }
     val col = if (sens == DEBIT) K.Re else K.Gr
@@ -365,6 +366,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
                 T("le $jour", 14.sp, K.Tx, FontWeight.Bold)
                 T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = ((jour.toIntOrNull() ?: 1) % 31 + 1).toString() })
             }
+            if (rec) Box(Modifier.padding(horizontal = 14.dp)) { MoisPas("À partir de", debut, fond = false) { debut = it } }
         }
     }
 
@@ -382,7 +384,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
             }
             rec -> {
                 val now = System.currentTimeMillis()
-                Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, (jour.toIntOrNull() ?: 1).coerceIn(1, 31), now)) }
+                Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, (jour.toIntOrNull() ?: 1).coerceIn(1, 31), now, debut = debut)) }
                 Db.tick(); Nav.notify("🔁 Récurrente ajoutée")
             }
             else -> {
@@ -410,6 +412,7 @@ internal fun RecEditSheet(id: String?) {
     var sens by remember { mutableStateOf(r0?.sens ?: DEBIT) }
     var cat by remember { mutableStateOf(r0?.categorie ?: "") }
     var jour by remember { mutableStateOf(r0?.jour ?: 5) }
+    var debut by remember { mutableStateOf(r0?.debut ?: Logic.ym(Db.today).let { m -> Db.s.depart?.takeIf { it > m } ?: m }) }
     val col = if (sens == DEBIT) K.Re else K.Gr
     T("🔁 " + (if (r0 != null) "Récurrente" else "Nouvelle récurrente"), 13.sp, K.Tx2, FontWeight.Bold, Modifier.fillMaxWidth().padding(bottom = 10.dp), TextAlign.Center)
     SensPill(sens) { sens = it; if (cat !in Cats.of(it)) cat = "" }
@@ -423,13 +426,14 @@ internal fun RecEditSheet(id: String?) {
         T("le $jour", 15.sp, K.Tx, FontWeight.Bold)
         T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = jour % 31 + 1 })
     }
+    MoisPas("À partir de", debut) { debut = it }
     Spacer(Modifier.height(10.dp))
     Btn(if (r0 != null) "Enregistrer" else "Ajouter", bg = col.copy(alpha = 0.9f)) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et nom requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }
-        if (r0 != null) Db.edit { st -> st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour) else it }) }
-        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now)) } }
+        if (r0 != null) Db.edit { st -> Logic.setRecDebut(st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour) else it }), r0.id, debut) }
+        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now, debut = debut)) } }
         Db.tick(); Nav.close()
     }
     if (r0 != null) T("Supprimer", 13.5.sp, K.Re, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).clickable {
@@ -465,5 +469,17 @@ internal fun RecMonthSheet(rid: String, ym: String) {
             .clickable { Db.edit { Logic.toggleRecUser(it, rid, ym) }; Nav.close() }.padding(10.dp)) else Spacer(Modifier.width(1.dp))
         T("Modifier la récurrente", 13.sp, K.Tx2, FontWeight.SemiBold, Modifier.clip(RoundedCornerShape(8.dp))
             .clickable { Nav.open(if (r.credId != null) Sheet.CreditDetail(r.credId) else Sheet.RecEdit(r.id)) }.padding(10.dp))
+    }
+}
+
+/** ligne « libellé ‹ Décembre 2026 › » */
+@Composable
+internal fun MoisPas(label: String, ym: String, fond: Boolean = true, onChange: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).then(if (fond) Modifier.clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 14.dp, vertical = 12.dp) else Modifier.padding(vertical = 6.dp)),
+        verticalAlignment = Alignment.CenterVertically) {
+        T(label, 13.5.sp, K.Tx2, modifier = Modifier.weight(1f))
+        T("‹", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { onChange(Logic.prevM(ym)) })
+        T(Logic.fmtM(ym), 14.sp, K.Tx, FontWeight.Bold)
+        T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { onChange(Logic.nextM(ym)) })
     }
 }

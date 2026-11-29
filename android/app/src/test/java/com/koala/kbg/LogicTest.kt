@@ -250,4 +250,20 @@ class LogicTest {
         val v = Logic.saveCredit(St(), Cred("c8", "Neuf", 0.0, 6.0, 0, 100.0, "2026-12", 5, type = "renouv", plafond = 5000.0), 1)
         assertEquals(1, v.cred.size); assertTrue(Logic.recsOf(v, "2026-12").isEmpty()); eq(0.0, Logic.crTotaux(v, LocalDate.of(2026, 11, 27)).cap)
     }
+
+    @Test fun debutDuSuivi() {
+        var s = St(rec = listOf(Rec("r1", "Loyer", 600.0, DEBIT, "Logement & Charges", 5, createdAt = 1), Rec("r2", "Box", 30.0, DEBIT, "Factures & Abonnements", 10, createdAt = 1)))
+        s = Logic.autoCheckRec(s, LocalDate.of(2026, 11, 29))
+        assertEquals(2, s.tx.size)
+        s = Logic.setDepart(s, "2026-12")
+        assertTrue(s.tx.isEmpty()); assertTrue(Logic.recsOf(s, "2026-11").isEmpty()); assertEquals(2, Logic.recsOf(s, "2026-12").size)
+        assertNull(s.recDone["2026-11"])
+        s = Logic.autoCheckRec(s, LocalDate.of(2026, 11, 30)); assertTrue(s.tx.isEmpty())
+        assertEquals("2026-12", Json.parse(Json.write(s)).depart)
+        // début propre à une récurrente
+        var t = Logic.autoCheckRec(St(rec = listOf(Rec("r1", "Loyer", 600.0, DEBIT, "Logement & Charges", 5, createdAt = 1))), LocalDate.of(2026, 11, 29))
+        t = Logic.setRecDebut(t, "r1", "2027-01")
+        assertTrue(t.tx.isEmpty()); assertTrue(Logic.recsOf(t, "2026-12").isEmpty()); assertEquals(1, Logic.recsOf(t, "2027-01").size)
+        assertFalse("r1" in (t.recDone["2026-11"] ?: emptyList()))
+    }
 }

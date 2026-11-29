@@ -40,7 +40,26 @@ object Logic {
 
     // ── récurrentes ─────────────────────────────────────────
     fun recOn(r: Rec, ym: String) = (r.debut == null || ym >= r.debut) && (r.fin == null || ym <= r.fin)
-    fun recsOf(s: St, ym: String) = s.rec.filter { recOn(it, ym) }
+    fun recsOf(s: St, ym: String) = if (s.depart != null && ym < s.depart) emptyList() else s.rec.filter { recOn(it, ym) }
+
+    /** début du suivi : les récurrentes ne comptent qu'à partir de ce mois (celles déjà cochées avant sont retirées) */
+    fun setDepart(s: St, ym: String?): St {
+        if (ym == null) return s.copy(depart = null)
+        return s.copy(depart = ym, tx = s.tx.filter { !(it.type == "rec" && it.mois < ym) },
+            recDone = s.recDone.filterKeys { it >= ym }, recSkip = s.recSkip.filterKeys { it >= ym })
+    }
+
+    /** une récurrente ne commence qu'à partir d'un mois (ses passages avant sont retirés) */
+    fun setRecDebut(s: St, rid: String, debut: String?): St {
+        val r = s.rec.find { it.id == rid } ?: return s
+        val st = s.copy(rec = s.rec.map { if (it.id == rid) it.copy(debut = debut) else it })
+        if (debut == null) return st
+        return st.copy(
+            tx = st.tx.filter { !(it.type == "rec" && it.mois < debut && (it.recId == rid || (it.recId == null && it.libelle == r.libelle))) },
+            recDone = st.recDone.mapValues { (k, v) -> if (k < debut) v - rid else v },
+            recSkip = st.recSkip.mapValues { (k, v) -> if (k < debut) v - rid else v },
+        )
+    }
     fun done(s: St, ym: String): List<String> = s.recDone[ym] ?: emptyList()
     fun skipped(s: St, ym: String): List<String> = s.recSkip[ym] ?: emptyList()
 
