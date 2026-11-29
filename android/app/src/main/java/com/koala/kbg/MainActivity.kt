@@ -20,6 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +67,7 @@ object Nav {
     var importReq by mutableStateOf(0)
     var paieReq by mutableStateOf(0)
     var paieMultiReq by mutableStateOf(0)
+    var navBas by mutableStateOf(0.dp)   // hauteur de la barre de navigation Android (les fenêtres ne la reçoivent pas)
     var page by mutableStateOf<String?>(null)        // écran secondaire ("paie") par-dessus les onglets
     var paieMois by mutableStateOf<String?>(null)    // mois visé en touchant une case vide
     var lot by mutableStateOf<List<Db.Lot>>(emptyList())
@@ -139,6 +142,7 @@ class MainActivity : FragmentActivity() {
 
 @Composable
 fun KbgApp() {
+    Nav.navBas = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { if (Db.importFrom(uri)) Nav.notify("Import réussi ✓") else Nav.notify("Fichier invalide", true) }
     }
