@@ -55,7 +55,6 @@ fun HomeScreen() {
             Chips {
                 Chip("Fin de mois", Logic.fmtS(so.prev), if (so.prev >= 0) Color.White else K.Re)
                 if (en > 0.004) Chip("💳", Logic.fmt(en) + " le " + Logic.fmtD(Logic.debitDate(Logic.ds(today))).take(5))
-                if (cr.cap > 0.004) Chip("🏛️", Logic.fmt(cr.cap)) { Nav.go("credits") }
             }
             Spacer(Modifier.height(14.dp))
             Bar(day.toFloat() / jours, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.55f))), 6.dp, Color.White.copy(alpha = 0.12f))
@@ -64,8 +63,6 @@ fun HomeScreen() {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Kpi("Entrées", (if (rev > 0) "+" else "") + Logic.fmt(rev), K.Gr)
             Kpi("Sorties", (if (dep > 0) "-" else "") + Logic.fmt(dep), K.Re)
-            val jr = jours - day + 1
-            Kpi("Dispo / jour", if (so.prev > 0) Logic.fmt(so.prev / jr) else "0 €", if (so.prev > 0) K.Tx else K.Re)
         }
         // bilan du mois écoulé : les 7 premiers jours, jusqu'à fermeture
         val pym = Logic.prevM(ym)
