@@ -46,12 +46,14 @@ import java.util.Locale
 @Composable
 fun SheetHost() {
     val sh = Nav.sheet ?: return
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // formulaires : on ne ferme pas en glissant (une saisie ne se perd pas en défilant) ; ✕ ou retour pour fermer
     val form = sh !is Sheet.Menu && sh !is Sheet.Backups && sh !is Sheet.CreditDetail
+    val formNow = androidx.compose.runtime.rememberUpdatedState(form)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+        confirmValueChange = { v -> !(formNow.value && v == androidx.compose.material3.SheetValue.Hidden) })
     ModalBottomSheet(
-        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf, sheetGesturesEnabled = !form,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = true),
+        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !form),
         dragHandle = {
             if (!form) BottomSheetDefaults.DragHandle(color = K.Tx3)
             else Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -61,6 +63,7 @@ fun SheetHost() {
             }
         },
     ) {
+        androidx.activity.compose.BackHandler(enabled = form) { Nav.close() }
         key(sh) {
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp).padding(bottom = 18.dp)) {
