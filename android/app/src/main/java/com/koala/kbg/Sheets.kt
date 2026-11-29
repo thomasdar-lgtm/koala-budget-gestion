@@ -1,6 +1,7 @@
 package com.koala.kbg
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,9 +47,19 @@ import java.util.Locale
 fun SheetHost() {
     val sh = Nav.sheet ?: return
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // formulaires : on ne ferme pas en glissant (une saisie ne se perd pas en défilant) ; ✕ ou retour pour fermer
+    val form = sh !is Sheet.Menu && sh !is Sheet.Backups && sh !is Sheet.CreditDetail
     ModalBottomSheet(
-        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = K.Tx3) },
+        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf, sheetGesturesEnabled = !form,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = true),
+        dragHandle = {
+            if (!form) BottomSheetDefaults.DragHandle(color = K.Tx3)
+            else Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 8.dp), horizontalArrangement = Arrangement.End) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).clickable { Nav.close() }, contentAlignment = Alignment.Center) {
+                    T("✕", 16.sp, K.Tx2)
+                }
+            }
+        },
     ) {
         key(sh) {
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())

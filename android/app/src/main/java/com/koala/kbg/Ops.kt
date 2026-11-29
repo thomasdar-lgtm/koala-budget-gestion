@@ -299,7 +299,6 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var rec by remember { mutableStateOf(false) }
     var jour by remember { mutableStateOf(today.dayOfMonth.toString()) }
     val focus = remember { FocusRequester() }
-    if (t0 == null) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val habits = remember(sens) { if (t0 == null) Logic.habits(s, sens, today) else emptyList() }
     val col = if (sens == DEBIT) K.Re else K.Gr
     fun fill(t: Tx, withAmount: Boolean) {
