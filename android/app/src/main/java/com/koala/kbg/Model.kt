@@ -55,8 +55,10 @@ data class Cred(
     val plafond: Double = 0.0,            // renouvelable : montant maximum
     val tirages: List<Tirage> = emptyList(),
     val mensuHist: List<Pair<String, Double>> = emptyList(),   // renouvelable : nouvelle mensualité à partir d'un mois
+    val rembs: List<Tirage> = emptyList(),   // prêt d'une personne : remboursements libres
 ) {
     val renouv: Boolean get() = type == "renouv"
+    val perso: Boolean get() = type == "perso"
 }
 
 /** argent pioché dans un crédit renouvelable (txId = l'entrée créée dans les opérations) */
@@ -149,6 +151,8 @@ object Json {
                         val d = t.str("date"); val m = t.num("montant"); if (d != null && m != null) Tirage(d, m, t.num("txId")?.toLong()) else null } } } ?: emptyList(),
                     mensuHist = c.optJSONArray("mensuHist")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { t ->
                         val y = t.str("ym"); val m = t.num("m"); if (y != null && m != null) y to m else null } } } ?: emptyList(),
+                    rembs = c.optJSONArray("rembs")?.let { a -> (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { t ->
+                        val d = t.str("date"); val m = t.num("montant"); if (d != null && m != null) Tirage(d, m, t.num("txId")?.toLong()) else null } } } ?: emptyList(),
                 )
             }
         }
@@ -205,6 +209,11 @@ object Json {
                     put("id", c.id); put("nom", c.nom); put("montant", c.montant); put("taux", c.taux)
                     put("duree", c.duree); put("mensu", c.mensu); put("debut", c.debut); put("jour", c.jour)
                     c.recId?.let { put("recId", it) }
+                    if (c.perso) {
+                        put("type", c.type)
+                        put("tirages", JSONArray().apply { c.tirages.forEach { t -> put(JSONObject().put("date", t.date).put("montant", t.montant).apply { t.txId?.let { put("txId", it) } }) } })
+                        put("rembs", JSONArray().apply { c.rembs.forEach { t -> put(JSONObject().put("date", t.date).put("montant", t.montant).apply { t.txId?.let { put("txId", it) } }) } })
+                    }
                     if (c.renouv) {
                         put("type", c.type); put("plafond", c.plafond)
                         put("tirages", JSONArray().apply { c.tirages.forEach { t -> put(JSONObject().put("date", t.date).put("montant", t.montant).apply { t.txId?.let { put("txId", it) } }) } })

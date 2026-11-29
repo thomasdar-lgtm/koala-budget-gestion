@@ -266,4 +266,18 @@ class LogicTest {
         assertTrue(t.tx.isEmpty()); assertTrue(Logic.recsOf(t, "2026-12").isEmpty()); assertEquals(1, Logic.recsOf(t, "2027-01").size)
         assertFalse("r1" in (t.recDone["2026-11"] ?: emptyList()))
     }
+
+    @Test fun pretPerso() {
+        var s = Logic.addPerso(St(), "p1", "Cindy", 1000.0, "2026-11-29", recu = true)
+        val c = s.cred.single(); assertTrue(c.perso); eq(1000.0, Logic.crEtat(c, LocalDate.of(2026, 11, 29)).cap)
+        assertEquals(CREDIT, s.tx.single().sens); assertFalse(Logic.isRevenu(s, s.tx.single())); assertTrue(s.rec.isEmpty())
+        s = Logic.addRemb(s, "p1", "2026-12-10", 300.0); s = Logic.addRemb(s, "p1", "2027-01-05", 150.0)
+        val e = Logic.crEtat(s.cred[0], LocalDate.of(2027, 1, 10)); eq(550.0, e.cap); eq(450.0, e.totPay)
+        eq(700.0, Logic.crEtat(s.cred[0], LocalDate.of(2026, 12, 20)).cap)
+        assertEquals(3, s.tx.size); assertEquals(DEBIT, s.tx.last().sens)
+        val t = Logic.crTotaux(s, LocalDate.of(2027, 1, 10)); eq(550.0, t.cap); eq(0.0, t.mens)
+        assertEquals(s.cred, Json.parse(Json.write(s)).cred)
+        s = Logic.delRemb(s, "p1", s.cred[0].rembs[0]); eq(850.0, Logic.crEtat(s.cred[0], LocalDate.of(2027, 1, 10)).cap); assertEquals(2, s.tx.size)
+        val sans = Logic.addPerso(St(), "p2", "Papa", 200.0, "2026-11-29", recu = false); assertTrue(sans.tx.isEmpty())
+    }
 }

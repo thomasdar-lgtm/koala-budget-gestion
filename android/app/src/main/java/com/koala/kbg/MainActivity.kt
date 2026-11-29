@@ -105,6 +105,7 @@ sealed class Sheet {
     data class CreditDetail(val id: String) : Sheet()
     data class CreditEdit(val id: String?) : Sheet()
     data class Pioche(val credId: String) : Sheet()
+    data class Remb(val credId: String) : Sheet()
     data object PaieLot : Sheet()
     data class PaieEdit(val ym: String?) : Sheet()   // null = nouveau bulletin (PDF déjà choisi)
 }

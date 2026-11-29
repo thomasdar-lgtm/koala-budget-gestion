@@ -19,10 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,37 +44,21 @@ import java.util.Locale
 @Composable
 fun SheetHost() {
     val sh = Nav.sheet ?: return
-    // formulaires : fenêtre fixe plein écran (rien ne bouge au défilement) ; ✕ ou retour pour fermer
-    val form = sh !is Sheet.Menu && sh !is Sheet.Backups && sh !is Sheet.CreditDetail
-    if (form) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { Nav.close() },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
-        ) {
-            Column(Modifier.fillMaxSize().background(K.Sf).systemBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).clickable { Nav.close() }, contentAlignment = Alignment.Center) {
-                        T("✕", 16.sp, K.Tx2)
-                    }
-                }
-                key(sh) {
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
-                        SheetBody(sh)
-                    }
+    // fenêtre fixe plein écran (rien ne bouge au défilement) ; ✕ ou retour pour fermer
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { Nav.close() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+    ) {
+        Column(Modifier.fillMaxSize().background(K.Sf).systemBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).clickable { Nav.close() }, contentAlignment = Alignment.Center) {
+                    T("✕", 16.sp, K.Tx2)
                 }
             }
-        }
-        return
-    }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = { Nav.close() }, sheetState = state, containerColor = K.Sf,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = K.Tx3) },
-    ) {
-        key(sh) {
-            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(bottom = 18.dp)) {
-                SheetBody(sh)
+            key(sh) {
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
+                    SheetBody(sh)
+                }
             }
         }
     }
@@ -98,6 +79,7 @@ private fun SheetBody(sh: Sheet) {
         is Sheet.CreditDetail -> CreditDetailSheet(sh.id)
         is Sheet.CreditEdit -> CreditEditSheet(sh.id)
         is Sheet.Pioche -> TirageSheet(sh.credId)
+        is Sheet.Remb -> RembSheet(sh.credId)
         is Sheet.PaieEdit -> PaieEditSheet(sh.ym)
         Sheet.PaieLot -> PaieLotSheet()
     }
@@ -241,6 +223,7 @@ internal fun CreditDetailSheet(id: String) {
     val c = Db.s.cred.find { it.id == id } ?: run { Nav.close(); return }
     val e = Logic.crEtat(c, Db.today)
     if (c.renouv) { RevDetail(c, e); return }
+    if (c.perso) { PersoDetail(c, e); return }
     SheetTitle(c.nom)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
@@ -289,8 +272,9 @@ internal fun CreditDetailSheet(id: String) {
 internal fun CreditEditSheet(id: String?) {
     val c = id?.let { i -> Db.s.cred.find { it.id == i } }
     var type by remember { mutableStateOf(c?.type ?: "amort") }
-    if (c == null) { SheetTitle("Nouveau crédit"); Seg(listOf("amort" to "Prêt classique", "renouv" to "Renouvelable"), type) { type = it }; Spacer(Modifier.height(6.dp)) }
+    if (c == null) { SheetTitle("Nouveau crédit"); Seg(listOf("amort" to "Prêt", "renouv" to "Renouvelable", "perso" to "Personne"), type) { type = it }; Spacer(Modifier.height(6.dp)) }
     if (type == "renouv") { RevEdit(c); return }
+    if (type == "perso") { PersoEdit(c); return }
     var nom by remember { mutableStateOf(c?.nom ?: "") }
     var mt by remember { mutableStateOf(numStr(c?.montant)) }
     var taux by remember { mutableStateOf(numStr(c?.taux)) }
@@ -467,4 +451,81 @@ internal fun DepartSheet() {
     Btn("Enregistrer") { Db.edit { Logic.setDepart(it, ym) }; Db.tick(); Nav.close(); Nav.notify("Suivi à partir de ${Logic.fmtM(ym)}") }
     if (Db.s.depart != null) T("Retirer", 13.5.sp, K.Tx2, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
         .clickable { Db.edit { Logic.setDepart(it, null) }; Db.tick(); Nav.close() }.padding(12.dp), TextAlign.Center)
+}
+
+// ═══ PRÊT D'UNE PERSONNE ═══════════════════════════════════
+@Composable
+private fun PersoDetail(c: Cred, e: Logic.Etat) {
+    SheetTitle("🤝 " + c.nom)
+    KV("Prêté le " + Logic.fmtD(c.tirages.firstOrNull()?.date ?: Logic.dayOf(c.debut, c.jour)), Logic.fmt(c.montant))
+    KV("Remboursé", Logic.fmt(e.totPay)); KV("Reste à rendre", Logic.fmt(e.cap))
+    Spacer(Modifier.height(14.dp))
+    if (e.cap > 0.004) Btn("💸 Rembourser") { Nav.open(Sheet.Remb(c.id)) }
+    if (c.rembs.isNotEmpty()) {
+        Sec("Remboursements", Modifier.padding(top = 14.dp))
+        c.rembs.sortedByDescending { it.date }.forEach { t ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(Logic.fmtD(t.date), 13.sp, K.Tx2, modifier = Modifier.weight(1f))
+                T("-" + Logic.fmt(t.montant), 13.sp, K.Tx, FontWeight.Bold)
+                T("  ✕", 14.sp, K.Tx3, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                    Nav.confirm("Annuler ce remboursement ?", "${Logic.fmt(t.montant)} du ${Logic.fmtD(t.date)} : la dépense correspondante est aussi retirée.", "Annuler") {
+                        Db.edit { Logic.delRemb(it, c.id, t) }
+                    }
+                }.padding(4.dp))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        T("Modifier", 13.sp, K.Tx2, FontWeight.SemiBold, Modifier.clip(RoundedCornerShape(8.dp)).clickable { Nav.open(Sheet.CreditEdit(c.id)) }.padding(8.dp))
+        T("Supprimer", 13.sp, K.Re, FontWeight.SemiBold, Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+            Nav.confirm("Supprimer le prêt de ${c.nom} ?", "Les opérations déjà passées restent.", "Supprimer") { Db.edit { Logic.delCredit(it, c.id) }; Nav.close() }
+        }.padding(8.dp))
+    }
+}
+
+@Composable
+private fun PersoEdit(c: Cred?) {
+    var nom by remember { mutableStateOf(c?.nom ?: "") }
+    var mt by remember { mutableStateOf(numStr(c?.montant)) }
+    var date by remember { mutableStateOf(c?.let { it.tirages.firstOrNull()?.date ?: Logic.dayOf(it.debut, it.jour) } ?: Logic.ds(Db.today)) }
+    var recu by remember { mutableStateOf(true) }
+    if (c != null) SheetTitle("Modifier le prêt")
+    Field(nom, { nom = it }, "Qui t'a prêté ?", placeholder = "ex : Cindy")
+    Field(mt, { mt = it }, "Montant prêté (€)", number = true)
+    DateField("Date", date) { date = it }
+    if (c == null) CheckRow(recu, "Ajouter l'argent reçu à mon compte") { recu = !recu }
+    Spacer(Modifier.height(6.dp))
+    Btn(if (c != null) "Enregistrer" else "Ajouter") {
+        val v = num(mt)
+        if (nom.isBlank() || v == null || v <= 0) { Nav.notify("Nom et montant requis", true); return@Btn }
+        if (c == null) { val id = "c${System.currentTimeMillis()}"; Db.edit { Logic.addPerso(it, id, nom.trim(), v, date, recu) }; Nav.open(Sheet.CreditDetail(id)) }
+        else {
+            Db.edit { st -> Logic.saveCredit(st.copy(tx = st.tx.map { t -> if (c.tirages.any { it.txId == t.id }) t.copy(montant = Logic.r2(v), date = date, libelle = "Prêt de ${nom.trim()}") else t }),
+                c.copy(nom = nom.trim(), montant = Logic.r2(v), debut = date.take(7), jour = date.takeLast(2).toIntOrNull() ?: 1,
+                    tirages = c.tirages.map { it.copy(date = date, montant = Logic.r2(v)) }), 0) }
+            Nav.open(Sheet.CreditDetail(c.id))
+        }
+    }
+}
+
+/** rembourser librement une personne */
+@Composable
+internal fun RembSheet(credId: String) {
+    val c = Db.s.cred.find { it.id == credId } ?: run { Nav.close(); return }
+    val reste = Logic.crEtat(c, Db.today).cap
+    var mt by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(Logic.ds(Db.today)) }
+    SheetTitle("Rembourser ${c.nom}", "Reste à rendre : ${Logic.fmt(reste)}")
+    Field(mt, { mt = it }, "Montant (€)", number = true, big = true, placeholder = "0,00")
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallBtn("Tout (${Logic.fmt(reste)})") { mt = numStr(reste) }
+    }
+    DateField("Date", date) { date = it }
+    Btn("Rembourser") {
+        val v = num(mt)
+        if (v == null || v <= 0) { Nav.notify("Montant requis", true); return@Btn }
+        if (v > reste + 0.004) { Nav.notify("Plus que ce qui reste à rendre", true); return@Btn }
+        Db.edit { Logic.addRemb(it, c.id, date, v) }
+        Nav.open(Sheet.CreditDetail(c.id)); Nav.notify(if (v >= reste - 0.004) "🎉 ${c.nom} est remboursé(e)" else "💸 ${Logic.fmt(v)} rendus à ${c.nom}")
+    }
 }

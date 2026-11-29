@@ -267,6 +267,10 @@ object Logic {
     )
 
     fun crEtat(c: Cred, today: LocalDate): Etat {
+        if (c.perso) {
+            val rb = c.rembs.filter { it.date <= ds(today) }.sumOf { it.montant }
+            return Etat(0.0, null, emptyList(), c.rembs.size, 0, r2(maxOf(0.0, c.montant - rb)), 0.0, 0.0, 0.0, r2(rb), "", null)
+        }
         val p = crPlan(c); val td = ds(today)
         val paid = p.rows.filter { it.date <= td }; val rest = p.rows.drop(paid.size)
         val cap = if (c.renouv) r2(maxOf(0.0, c.montant + c.tirages.filter { it.date <= td }.sumOf { it.montant } - paid.sumOf { it.cap }))
@@ -287,6 +291,7 @@ object Logic {
 
     /** récurrente du crédit : créée, mise à jour, arrêtée à la dernière échéance (renouvelable : inactive si rien à rembourser) */
     fun saveCredit(s: St, c0: Cred, now: Long): St {
+        if (c0.perso) return s.copy(cred = if (s.cred.any { it.id == c0.id }) s.cred.map { if (it.id == c0.id) c0 else it } else s.cred + c0)
         val p = crPlan(c0); if (p.err != null || (p.rows.isEmpty() && !c0.renouv)) return s
         val c = if (c0.duree <= 0 && !c0.renouv) c0.copy(duree = p.rows.size) else c0
         val old = s.rec.find { it.id == c.recId }
@@ -327,6 +332,26 @@ object Logic {
 
     /** entrée comptée comme revenu (un tirage de crédit n'en est pas un) */
     fun isRevenu(s: St, t: Tx) = t.sens == CREDIT && cat(s, t) != Cats.CREDITS
+
+    /** prêt d'une personne : nouveau prêt (l'argent reçu peut arriver en entrée sur le compte) */
+    fun addPerso(s: St, id: String, nom: String, montant: Double, date: String, recu: Boolean): St {
+        var st = s; var tir = emptyList<Tirage>()
+        if (recu) { val tid = nextId(st); st = st.copy(tx = st.tx + Tx(tid, date, "Prêt de $nom", r2(montant), Cats.CREDITS, CREDIT, carte = false)); tir = listOf(Tirage(date, r2(montant), tid)) }
+        return saveCredit(st, Cred(id, nom, r2(montant), 0.0, 0, 0.0, date.take(7), date.takeLast(2).toIntOrNull() ?: 1, type = "perso", tirages = tir), 0)
+    }
+
+    /** remboursement libre : sort du compte comme une dépense */
+    fun addRemb(s: St, credId: String, date: String, montant: Double): St {
+        val c = s.cred.find { it.id == credId } ?: return s
+        val id = nextId(s)
+        val tx = Tx(id, date, "Remboursement ${c.nom}", r2(montant), Cats.CREDITS, DEBIT, carte = false)
+        return saveCredit(s.copy(tx = s.tx + tx), c.copy(rembs = c.rembs + Tirage(date, r2(montant), id)), 0)
+    }
+
+    fun delRemb(s: St, credId: String, t: Tirage): St {
+        val c = s.cred.find { it.id == credId } ?: return s
+        return saveCredit(s.copy(tx = s.tx.filter { it.id != t.txId }), c.copy(rembs = c.rembs - t), 0)
+    }
 
     fun delCredit(s: St, id: String): St {
         val c = s.cred.find { it.id == id } ?: return s

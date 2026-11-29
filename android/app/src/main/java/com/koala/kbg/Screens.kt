@@ -169,6 +169,24 @@ fun PokeScreen() {
 }
 
 // ═══ CRÉDITS ═══════════════════════════════════════════════
+/** carte d'un prêt d'une personne : remboursé / prêté */
+@Composable
+private fun PersoCard(c: Cred, e: Logic.Etat) {
+    val pct = if (c.montant > 0) (e.totPay / c.montant).toFloat().coerceIn(0f, 1f) else 0f
+    val fini = e.cap < 0.005
+    Card(Modifier.clickable { Nav.open(Sheet.CreditDetail(c.id)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+            T("🤝 " + c.nom, 15.sp, K.Tx.copy(alpha = if (fini) 0.55f else 1f), FontWeight.Bold, Modifier.weight(1f, fill = false), lines = 1)
+            T("  PRÊT PERSO", 9.5.sp, K.HeroLbl, FontWeight.Bold, Modifier.weight(1f))
+            if (fini) T("Remboursé ✓", 14.sp, K.Gr, FontWeight.ExtraBold) else T(Logic.fmt(e.cap), 14.sp, K.Tx, FontWeight.ExtraBold)
+        }
+        Bar(pct, Brush.horizontalGradient(listOf(K.Ac, Color(0xFF06D6A0))))
+        Spacer(Modifier.height(8.dp))
+        Row { T("Remboursé ", 12.sp, K.Tx2); T(Logic.fmt(e.totPay), 12.sp, K.Tx, FontWeight.Bold); T(" sur " + Logic.fmt(c.montant), 12.sp, K.Tx2, modifier = Modifier.weight(1f))
+            T("${(pct * 100).toInt()} %", 12.sp, K.Tx2) }
+    }
+}
+
 /** carte d'un crédit renouvelable : utilisé / plafond, disponible */
 @Composable
 private fun RevCard(c: Cred, e: Logic.Etat) {
@@ -203,9 +221,10 @@ fun CreditsScreen() {
         }
         if (s.cred.isEmpty()) Card { Empty("🏛️", "Aucun crédit") }
         s.cred.map { it to Logic.crEtat(it, today) }
-            .sortedWith(compareBy<Pair<Cred, Logic.Etat>> { if (it.second.nRest > 0 || it.first.renouv) 0 else 1 }.thenBy { it.second.fin })
+            .sortedWith(compareBy<Pair<Cred, Logic.Etat>> { if (it.second.nRest > 0 || it.first.renouv || it.second.cap > 0.004) 0 else 1 }.thenBy { it.second.fin })
             .forEach { (c, e) ->
                 if (c.renouv) { RevCard(c, e); return@forEach }
+                if (c.perso) { PersoCard(c, e); return@forEach }
                 val fini = e.nRest == 0
                 val pct = if (c.montant > 0) ((1 - e.cap / c.montant) * 100).toInt().coerceIn(0, 100) else 0
                 Card(Modifier.clickable { Nav.open(Sheet.CreditDetail(c.id)) }) {

@@ -49,6 +49,7 @@ class ScreensShot {
         s = Logic.saveCredit(s, Cred("c2", "Auto", 15000.0, 4.5, 48, 0.0, "2024-03", 10), 2)
         s = Logic.saveCredit(s, Cred("c3", "Crédit Dispo", 2000.0, 6.0, 0, 193.0, "2026-11", 5, type = "renouv", plafond = 10000.0), 3)
         s = Logic.addTirage(s, "c3", "2026-11-20", 1500.0, 220.0, 4)
+        s = Logic.addPerso(s, "p1", "Cindy", 1000.0, "2026-11-29", true); s = Logic.addRemb(s, "p1", "2026-12-10", 300.0)
         s = Logic.autoCheckRec(s, day)
         s = Logic.togglePointe(s, 1); s = Logic.togglePointe(s, 3)
         s.tx.find { it.libelle == "Loyer" }?.let { s = Logic.togglePointe(s, it.id) }
@@ -103,5 +104,7 @@ class ScreensShot {
     @Test fun revNouveau() = shot("22_credit_nouveau") { SheetFrame { CreditEditSheet(null) } }
     @Test fun editTx() = shot("23_edit_tx") { SheetFrame { TxFormSheet(4) } }
     @Test fun recMois() = shot("24_rec_mois") { SheetFrame { RecMonthSheet("r3", "2026-12") } }
+    @Test fun persoDetail() = shot("25_perso") { SheetFrame { CreditDetailSheet("p1") } }
+    @Test fun persoNouveau() = shot("26_remb") { SheetFrame { RembSheet("p1") } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }
