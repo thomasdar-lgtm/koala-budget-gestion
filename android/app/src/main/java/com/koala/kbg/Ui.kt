@@ -166,8 +166,18 @@ fun MonthNav(ym: String, onChange: (String) -> Unit) {
 /** icône de catégorie (le dos de carte pour Pokémon) */
 @Composable
 fun CatIcon(cat: String, size: TextUnit = 16.sp) {
-    if (cat == Cats.POKE) Image(painterResource(R.drawable.poke), null, Modifier.height((size.value * 1.35f).dp).clip(RoundedCornerShape(2.dp)))
+    val res = catRes(cat)
+    if (res != null) Image(painterResource(res), null, Modifier.size((size.value * 1.45f).dp))
     else Text(Cats.ico(cat), fontSize = size)
+}
+
+/** icône dessinée de la catégorie (les revenus gardent leur émoji) */
+fun catRes(c: String): Int? = when (c) {
+    "Logement & Charges" -> R.drawable.cat_logement; "Alimentation" -> R.drawable.cat_courses; "Restaurants & Sorties" -> R.drawable.cat_restos
+    "Transport & Carburant" -> R.drawable.cat_transport; "Factures & Abonnements" -> R.drawable.cat_factures; "Santé" -> R.drawable.cat_sante
+    "Loisirs & Culture" -> R.drawable.cat_loisirs; "Streaming & Numérique" -> R.drawable.cat_streaming; "Vêtements & Beauté" -> R.drawable.cat_vetements
+    "Pokémon TCG" -> R.drawable.cat_pokemon; "Épargne & Remboursements" -> R.drawable.cat_epargne; "Famille & Enfants" -> R.drawable.cat_famille
+    "Crédits & Prêts" -> R.drawable.cat_credits; "Divers" -> R.drawable.cat_divers; else -> null
 }
 
 /** couleur propre à chaque catégorie */

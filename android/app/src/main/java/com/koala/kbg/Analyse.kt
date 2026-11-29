@@ -235,7 +235,7 @@ private fun HistoTab() {
     Field(q, { q = it; page = 1 }, "🔍 Rechercher…")
     val months = s.tx.map { it.mois }.distinct().sortedDescending()
     Pills(listOf("" to "Tous les mois") + months.map { it to Logic.fmtM(it) }, mo) { mo = it; page = 1 }
-    Pills(listOf("" to "Toutes catégories") + Cats.ALL.map { it to (if (it == Cats.POKE) "" else Cats.ico(it) + " ") + it }, ca) { ca = it; page = 1 }
+    Pills(listOf("" to "Toutes catégories") + Cats.ALL.map { it to it }, ca) { ca = it; page = 1 }
     Seg(listOf("" to "Tout", DEBIT to "Dépenses", CREDIT to "Entrées"), se) { se = it; page = 1 }
     val f = s.tx.filter {
         (q.isBlank() || it.libelle.contains(q.trim(), ignoreCase = true)) && (mo.isEmpty() || it.mois == mo) &&
@@ -256,7 +256,12 @@ private fun Pills(options: List<Pair<String, String>>, value: String, onChange: 
         options.forEach { (k, l) ->
             val on = k == value
             Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) K.Ac else K.Sf2).clickable { onChange(k) }
-                .padding(horizontal = 12.dp, vertical = 7.dp)) { T(l, 12.sp, if (on) Color.White else K.Tx2, FontWeight.Medium, align = TextAlign.Center) }
+                .padding(horizontal = 12.dp, vertical = 7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (k in Cats.ALL) { CatIcon(k, 11.sp); Spacer(Modifier.width(6.dp)) }
+                    T(l, 12.sp, if (on) Color.White else K.Tx2, FontWeight.Medium, align = TextAlign.Center)
+                }
+            }
         }
     }
 }
