@@ -13,8 +13,8 @@ android {
         applicationId = "com.koala.kbg"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2026
-        versionName = "2.26"
+        versionCode = 2027
+        versionName = "2.27"
     }
 
     signingConfigs {

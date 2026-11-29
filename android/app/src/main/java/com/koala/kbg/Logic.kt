@@ -173,7 +173,9 @@ object Logic {
         if (a != null) {
             val after = s.tx.filter { it.date > a.date }
             val reel = a.montant - encours(s, a.date) + after.filter { it.date <= td }.sumOf { it.signe }
-            val futur = after.filter { it.date > td }.sumOf { it.signe }
+            // à venir d'ici la fin du mois seulement (une opération datée du mois prochain ne compte pas)
+            val finM = YearMonth.parse(ym).atEndOfMonth().toString()
+            val futur = after.filter { it.date > td && it.date <= finM }.sumOf { it.signe }
             return Soldes(reel, reel + futur + pn, a)
         }
         val net = s.tx.filter { it.mois == ym }.sumOf { it.signe }

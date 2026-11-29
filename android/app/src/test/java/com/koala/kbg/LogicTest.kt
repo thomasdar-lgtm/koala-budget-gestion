@@ -280,4 +280,14 @@ class LogicTest {
         s = Logic.delRemb(s, "p1", s.cred[0].rembs[0]); eq(850.0, Logic.crEtat(s.cred[0], LocalDate.of(2027, 1, 10)).cap); assertEquals(2, s.tx.size)
         val sans = Logic.addPerso(St(), "p2", "Papa", 200.0, "2026-11-29", recu = false); assertTrue(sans.tx.isEmpty())
     }
+
+    @Test fun finDeMoisSansLeMoisSuivant() {
+        val s = St(tx = listOf(
+            Tx(1, "2026-11-30", "Plein", 50.0, "Transport & Carburant", DEBIT, carte = false),
+            Tx(2, "2026-12-02", "Assurance", 80.0, "Divers", DEBIT, carte = false),
+        ), solde = Solde(2249.14, "2026-11-29"))
+        val r = Logic.calcSoldes(s, "2026-11", LocalDate.of(2026, 11, 29))
+        eq(2249.14, r.reel); eq(2199.14, r.prev)
+        eq(2119.14, Logic.calcSoldes(s, "2026-12", LocalDate.of(2026, 12, 1)).prev)
+    }
 }

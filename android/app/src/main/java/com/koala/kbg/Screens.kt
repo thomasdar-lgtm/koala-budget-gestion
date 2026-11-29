@@ -65,7 +65,7 @@ fun HomeScreen() {
             Kpi("Entrées", (if (rev > 0) "+" else "") + Logic.fmt(rev), K.Gr)
             Kpi("Sorties", (if (dep > 0) "-" else "") + Logic.fmt(dep), K.Re)
             val jr = jours - day + 1
-            Kpi("Par jour", if (so.prev > 0) Logic.fmt(so.prev / jr) else "0 €", if (so.prev > 0) K.Tx else K.Re)
+            Kpi("Dispo / jour", if (so.prev > 0) Logic.fmt(so.prev / jr) else "0 €", if (so.prev > 0) K.Tx else K.Re)
         }
         // bilan du mois écoulé : les 7 premiers jours, jusqu'à fermeture
         val pym = Logic.prevM(ym)
