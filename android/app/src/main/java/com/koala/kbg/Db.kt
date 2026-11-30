@@ -239,6 +239,19 @@ object Db {
         return true
     }
 
+    /** export CSV (Excel) d'un mois ou d'une année */
+    fun shareCsv(ctx: Context, mois: List<String>, nom: String): Boolean = runCatching {
+        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, nom).apply { writeText(Logic.csv(s, mois)) }
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, nom).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(nom, uri)
+        ctx.startActivity(Intent.createChooser(send, "Exporter"))
+        true
+    }.getOrDefault(false)
+
     fun shareCopy(ctx: Context) = share(ctx, "kbg-copie-${today}.json", Json.write(s), "Partager une copie de KBG")
 
     fun shareBackup(ctx: Context, name: String) {

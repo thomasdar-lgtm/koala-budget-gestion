@@ -136,5 +136,13 @@ class ScreensShot {
     @Test fun justif() { Db.preview(sample().let { it.copy(tx = it.tx.map { t -> if (t.id == 4L) t.copy(just = "4_1.jpg") else t }) }, day)
         paparazzi.snapshot("34_justificatif") { SheetFrame { TxFormSheet(4) } } }
     @Test fun ajoutEntree() { Db.preview(avecEp(), day); paparazzi.snapshot("35_ajout_entree") { SheetFrame { TxFormSheet(null, CREDIT) } } }
+    private fun avecPlus() = sample().let { st -> st.copy(
+        rec = st.rec + Rec("ra", "Assurance auto", 412.0, DEBIT, "Transport & Carburant", 10, debut = "2026-10", freq = 6),
+        tx = st.tx.map { if (it.id == 4L) it.copy(note = "Garantie 2 ans, ticket dans la boîte") else it }) }
+    @Test fun abos() { Db.preview(avecPlus(), day); paparazzi.snapshot("36_abonnements") { SheetFrame { AbosSheet() } } }
+    @Test fun export() { Db.preview(avecPlus(), day); paparazzi.snapshot("37_export") { SheetFrame { ExportSheet() } } }
+    @Test fun noteDup() { Db.preview(avecPlus(), day); paparazzi.snapshot("38_note_dupliquer") { SheetFrame { TxFormSheet(4) } } }
+    @Test fun recFreq() { Db.preview(avecPlus(), day); paparazzi.snapshot("39_rec_freq") { SheetFrame { RecEditSheet("ra") } } }
+    @Test fun menu2() { Db.preview(avecPlus(), day); paparazzi.snapshot("40_menu") { SheetFrame { MenuSheet() } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

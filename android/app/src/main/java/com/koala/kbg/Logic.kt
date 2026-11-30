@@ -39,7 +39,14 @@ object Logic {
     fun cat(s: St, t: Tx): String = s.ovr[t.id.toString()] ?: t.categorie
 
     // ── récurrentes ─────────────────────────────────────────
-    fun recOn(r: Rec, ym: String) = (r.debut == null || ym >= r.debut) && (r.fin == null || ym <= r.fin)
+    fun recOn(r: Rec, ym: String): Boolean {
+        if (!((r.debut == null || ym >= r.debut) && (r.fin == null || ym <= r.fin))) return false
+        if (r.freq <= 1) return true
+        val ancre = r.debut ?: return true
+        return Math.floorMod(ecartMois(ancre, ym), r.freq) == 0
+    }
+    fun ecartMois(a: String, b: String): Int = (b.take(4).toInt() - a.take(4).toInt()) * 12 + (b.substring(5, 7).toInt() - a.substring(5, 7).toInt())
+    fun freqTxt(f: Int) = when (f) { 3 -> "tous les 3 mois"; 6 -> "tous les 6 mois"; 12 -> "tous les ans"; else -> "tous les mois" }
     fun recsOf(s: St, ym: String) = if (s.depart != null && ym < s.depart) emptyList() else s.rec.filter { recOn(it, ym) }
 
     /** début du suivi : les récurrentes ne comptent qu'à partir de ce mois (celles déjà cochées avant sont retirées) */
@@ -536,7 +543,7 @@ object Logic {
         val n = p.replace(" ", "").replace('€', ' ').trim().replace(',', '.').toDoubleOrNull()
         val entier = n != null && !p.contains(',') && !p.contains('.')
         return s.tx.filter { t ->
-            plain(t.libelle).contains(p) || plain(cat(s, t)).contains(p) ||
+            plain(t.libelle).contains(p) || plain(cat(s, t)).contains(p) || (t.note != null && plain(t.note).contains(p)) ||
                 (n != null && (abs(t.montant - n) < 0.005 || (entier && kotlin.math.floor(t.montant) == n)))
         }.sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
     }
@@ -618,4 +625,64 @@ object Logic {
         tx = s.tx.map { if (it.epId == id) it.copy(epId = null) else it },
         rec = s.rec.map { if (it.epId == id) it.copy(epId = null) else it },
     )
+
+    // ── dupliquer ──
+    /** copie d'une opération à une autre date (sans pointage, justificatif ni lien récurrente) */
+    fun dupTx(s: St, id: Long, date: String): Pair<St, Long>? {
+        val t = s.tx.find { it.id == id } ?: return null
+        val n = t.copy(id = nextId(s), date = date, type = "manuel", displayMonth = null, recId = null, pointe = null, just = null,
+            epId = epOf(s, t))
+        return s.copy(tx = s.tx + n) to n.id
+    }
+
+    // ── abonnements ──
+    data class Abo(val r: Rec, val montant: Double, val parMois: Double, val hausse: Double?, val depuis: String?)
+    /** prélèvements récurrents encore actifs, avec l'équivalent mensuel et la dernière hausse (12 derniers mois) */
+    fun abos(s: St, ym: String): List<Abo> = s.rec.filter { it.sens == DEBIT && (it.fin == null || it.fin >= ym) }.map { r ->
+        val m = recAmt(s, r, ym)
+        val hist = s.tx.filter { it.recId == r.id && it.mois <= ym }.sortedBy { it.mois }.map { it.mois as String? to it.montant }
+        val seq = if (r.credId == null) hist + (null to r.montant) else hist
+        var hausse: Double? = null; var depuis: String? = null
+        for (i in seq.indices.reversed()) {
+            if (i == 0) break
+            if (abs(seq[i].second - seq[i - 1].second) >= 0.01) {
+                val quand = seq[i].first
+                if (seq[i].second > seq[i - 1].second && (quand == null || ecartMois(quand, ym) < 12)) { hausse = r2(seq[i].second - seq[i - 1].second); depuis = quand }
+                break
+            }
+        }
+        Abo(r, m, r2(m / r.freq), hausse, depuis)
+    }.sortedByDescending { it.parMois }
+
+    // ── comparaison au mois précédent, au même jour ──
+    data class Compar(val cat: String, val cur: Double, val prev: Double) { val diff get() = cur - prev }
+    fun comparMois(s: St, today: LocalDate): Map<String, Compar> {
+        val ym = ym(today); val pm = prevM(ym)
+        val jourMax = minOf(today.dayOfMonth, YearMonth.parse(pm).lengthOfMonth())
+        val cur = HashMap<String, Double>(); val prev = HashMap<String, Double>()
+        s.tx.filter { it.sens == DEBIT && it.date <= ds(today) }.forEach { t ->
+            when (t.mois) {
+                ym -> cur.merge(cat(s, t), t.montant, Double::plus)
+                pm -> if (t.date.take(7) != pm || t.date.substring(8, 10).toInt() <= jourMax) prev.merge(cat(s, t), t.montant, Double::plus)
+            }
+        }
+        return (cur.keys + prev.keys).associateWith { Compar(it, r2(cur[it] ?: 0.0), r2(prev[it] ?: 0.0)) }
+    }
+
+    // ── export (CSV lisible par Excel) ──
+    fun csv(s: St, mois: List<String>): String {
+        fun n(v: Double) = String.format(java.util.Locale.FRANCE, "%.2f", v)
+        fun q(x: String) = if (x.any { it == ';' || it == '"' || it == '\n' }) "\"" + x.replace("\"", "\"\"") + "\"" else x
+        val L = s.tx.filter { it.mois in mois }.sortedWith(compareBy<Tx> { it.date }.thenBy { it.id })
+        val sb = StringBuilder("﻿Date;Libellé;Catégorie;Type;Montant;Pointée;Carte;Épargne;Note\r\n")
+        L.forEach { t ->
+            val ep = epOf(s, t)?.let { e -> s.ep.find { it.id == e }?.nom } ?: ""
+            sb.append(listOf(t.date.substring(8, 10) + "/" + t.date.substring(5, 7) + "/" + t.date.take(4), q(t.libelle), q(cat(s, t)),
+                if (t.sens == DEBIT) "Dépense" else "Entrée", n(if (t.sens == DEBIT) -t.montant else t.montant),
+                if (t.pointe == true) "oui" else "", if (isCard(t)) "oui" else "", q(ep), q(t.note ?: "")).joinToString(";")).append("\r\n")
+        }
+        val e = L.filter { it.sens == CREDIT }.sumOf { it.montant }; val d = L.filter { it.sens == DEBIT }.sumOf { it.montant }
+        sb.append("\r\n;Total entrées;;;").append(n(e)).append("\r\n;Total sorties;;;").append(n(-d)).append("\r\n;Résultat;;;").append(n(e - d)).append("\r\n")
+        return sb.toString()
+    }
 }

@@ -93,6 +93,8 @@ private fun SheetBody(sh: Sheet) {
         is Sheet.PaieEdit -> PaieEditSheet(sh.ym)
         Sheet.PaieLot -> PaieLotSheet()
         Sheet.CatList -> CatsSheet()
+        Sheet.Abos -> AbosSheet()
+        Sheet.Export -> ExportSheet()
         is Sheet.CatEdit -> CatEditSheet(sh.nom, sh.sens)
         is Sheet.EpDetail -> EpDetailSheet(sh.id)
         is Sheet.EpEdit -> EpEditSheet(sh.id)
@@ -113,12 +115,14 @@ internal fun MenuSheet() {
     MenuGroup {
         MenuRow("Pointer avec la banque") { Nav.open(Sheet.Solde) }
         MenuRow("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
+        MenuRow("Abonnements & prélèvements") { Nav.open(Sheet.Abos) }
         MenuRow("Catégories", Db.s.cats.size.let { if (it == 0) "" else "+$it" }) { Nav.open(Sheet.CatList) }
         MenuRow("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "" else "$it" }) { Nav.close(); Nav.page = "paie" }
     }
     MenuSec("Données")
     MenuGroup {
         MenuRow("Sauvegardes", "30 jours") { Nav.open(Sheet.Backups) }
+        MenuRow("Exporter pour Excel", ".csv") { Nav.open(Sheet.Export) }
         MenuRow("Partager une copie") { runCatching { Db.shareCopy(ctx) }.onFailure { Nav.notify("Partage impossible", true) } }
         MenuRow("Importer", ".json") { Nav.close(); Nav.importReq++ }
     }
@@ -151,7 +155,7 @@ private fun MenuGroup(content: @Composable androidx.compose.foundation.layout.Co
 
 @Composable
 private fun MenuRow(title: String, sub: String = "", onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         T(title, 14.sp, K.Tx, FontWeight.SemiBold, Modifier.weight(1f))
         if (sub.isNotEmpty()) T(sub, 12.sp, K.Tx3)
         T("  ›", 15.sp, K.Tx3)
@@ -727,5 +731,75 @@ internal fun EpMouvSheet(id: String, sens: String) {
         if (sens == CREDIT && v > dispo + 0.004) { Nav.notify("Plus que ce qu'il y a sur ${e.nom}", true); return@Btn }
         Db.edit { Logic.addEpMouv(it, id, sens, date, v) }
         Nav.open(Sheet.EpDetail(id)); Nav.notify(if (sens == DEBIT) "🐷 ${Logic.fmt(v)} versés" else "💸 ${Logic.fmt(v)} retirés")
+    }
+}
+
+// ═══ ABONNEMENTS ═══════════════════════════════════════════
+@Composable
+internal fun AbosSheet() {
+    val s = Db.s; val ym = Logic.ym(Db.today)
+    val L = Logic.abos(s, ym)
+    val parMois = L.sumOf { it.parMois }
+    SheetTitle("Abonnements & prélèvements", "Toutes tes sorties récurrentes encore actives.")
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf("Par mois" to parMois, "Par an" to parMois * 12).forEach { (l, v) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(14.dp)) {
+                T(l, 11.5.sp, K.Tx2); T(Logic.fmt(v), 19.sp, K.Tx, FontWeight.ExtraBold)
+            }
+        }
+    }
+    val hausses = L.filter { it.hausse != null }
+    if (hausses.isNotEmpty()) T("⚠️ ${hausses.size} en hausse sur les 12 derniers mois", 12.5.sp, K.Ye, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
+    if (L.isEmpty()) Empty("🔁", "Aucune sortie récurrente")
+    listOf("Abonnements & charges" to L.filter { it.r.credId == null }, "Crédits" to L.filter { it.r.credId != null }).forEach { (titre, G) ->
+        if (G.isEmpty()) return@forEach
+        MenuSec(titre)
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 12.dp)) {
+            G.forEachIndexed { i, a ->
+                if (i > 0) Divider()
+                Row(Modifier.fillMaxWidth().clickable { Nav.open(if (a.r.credId != null) Sheet.CreditDetail(a.r.credId) else Sheet.RecEdit(a.r.id)) }
+                    .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBox(a.r.categorie, DEBIT, 36.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        T(a.r.libelle, 14.sp, K.Tx, FontWeight.SemiBold, lines = 1)
+                        T("Le ${a.r.jour} · " + Logic.freqTxt(a.r.freq), 11.5.sp, K.Tx2, lines = 1)
+                        a.hausse?.let { h -> T("+" + Logic.fmt(h) + (a.depuis?.let { " depuis " + Logic.fmtM(it).lowercase() } ?: " à la prochaine échéance"), 11.sp, K.Re, FontWeight.SemiBold, lines = 1) }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        T(Logic.fmt(a.montant), 14.5.sp, K.Tx, FontWeight.ExtraBold)
+                        if (a.r.freq > 1) T("soit ${Logic.fmt(a.parMois)}/mois", 10.5.sp, K.Tx3)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ═══ EXPORT ════════════════════════════════════════════════
+@Composable
+internal fun ExportSheet() {
+    val ctx = LocalContext.current
+    var annee by remember { mutableStateOf(false) }
+    var ym by remember { mutableStateOf(Logic.ym(Db.today)) }
+    val mois = if (annee) (1..12).map { ym.take(4) + "-" + it.toString().padStart(2, '0') } else listOf(ym)
+    val nb = Db.s.tx.count { it.mois in mois }
+    SheetTitle("Exporter pour Excel", "Un fichier .csv qui s'ouvre dans Excel ou Google Sheets : date, libellé, catégorie, montant, pointage, note.")
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).background(K.Sf2).padding(4.dp)) {
+        listOf(false to "Un mois", true to "Une année").forEach { (v, l) ->
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (annee == v) K.Ac.copy(alpha = 0.25f) else Color.Transparent)
+                .clickable { annee = v }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { T(l, 13.5.sp, if (annee == v) K.Tx else K.Tx2, FontWeight.SemiBold) }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 6.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        T("‹", 22.sp, K.Tx2, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ym = if (annee) java.time.YearMonth.parse(ym).minusYears(1).toString() else Logic.prevM(ym) }.padding(horizontal = 14.dp))
+        T(if (annee) ym.take(4) else Logic.fmtM(ym), 16.sp, K.Tx, FontWeight.Bold, Modifier.weight(1f), TextAlign.Center)
+        T("›", 22.sp, K.Tx2, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ym = if (annee) java.time.YearMonth.parse(ym).plusYears(1).toString() else Logic.nextM(ym) }.padding(horizontal = 14.dp))
+    }
+    T("$nb opération${if (nb > 1) "s" else ""}", 12.5.sp, K.Tx3, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp), align = TextAlign.Center)
+    Btn("Exporter", bg = if (nb > 0) K.Ac else K.Sf3) {
+        if (nb == 0) { Nav.notify("Aucune opération sur cette période", true); return@Btn }
+        val nom = "KBG-" + (if (annee) ym.take(4) else ym) + ".csv"
+        if (!Db.shareCsv(ctx, mois, nom)) Nav.notify("Export impossible", true)
     }
 }

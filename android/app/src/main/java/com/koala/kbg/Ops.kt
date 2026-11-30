@@ -173,7 +173,7 @@ private fun AVenirRow(s: St, r: Rec, ym: String) {
         IconBox(r.categorie, r.sens)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             T(r.libelle, 14.5.sp, K.Tx, FontWeight.SemiBold, lines = 1)
-            T("Le ${r.jour} · " + Cats.court(r.categorie), 11.5.sp, K.Tx2, lines = 1)
+            T("Le ${r.jour} · " + Cats.court(r.categorie) + (if (r.freq > 1) " · " + Logic.freqTxt(r.freq) else ""), 11.5.sp, K.Tx2, lines = 1)
         }
         T((if (r.sens == CREDIT) "+" else "-") + Logic.fmt(Logic.recAmt(s, r, ym)), 15.sp, K.Tx3, FontWeight.ExtraBold,
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { Nav.open(Sheet.RecMonth(r.id, ym)) }.padding(4.dp))
@@ -269,6 +269,14 @@ private fun CatGrid(cats: List<String>, value: String, onChange: (String) -> Uni
     }
 }
 
+/** fréquence d'une récurrente */
+@Composable
+internal fun FreqChoix(f: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(1 to "Tous les mois", 3 to "3 mois", 6 to "6 mois", 12 to "1 an").forEach { (v, l) -> Puce(l, f == v, K.Sf3) { onChange(v) } }
+    }
+}
+
 /** ticket / facture joint : photo, galerie ou PDF */
 @Composable
 private fun Justif(just: String?, onChange: (String?) -> Unit, onOpen: (String) -> Unit) {
@@ -342,6 +350,8 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var cat by remember { mutableStateOf(t0?.let { Logic.cat(s, it) } ?: "") }
     var carte by remember { mutableStateOf(t0?.carte != false) }
     var ep by remember { mutableStateOf(t0?.epId) }
+    var note by remember { mutableStateOf(t0?.note ?: "") }
+    var freq by remember { mutableStateOf(1) }
     var just by remember { mutableStateOf(t0?.just) }      // nom du justificatif (rangé ou en attente)
     var tmp by remember { mutableStateOf(false) }           // true = nouveau, pas encore rangé
     var rec by remember { mutableStateOf(false) }
@@ -403,6 +413,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
         }
     }
 
+    if (!rec) Field(note, { note = it.take(120) }, "Note (facultatif)", placeholder = "ex : garantie 2 ans")
     if (!rec) Justif(just, { n -> just = n; tmp = n != null }) { Db.openJust(ctx, it) || run { Nav.notify("Impossible d'ouvrir le justificatif", true); true } }
 
     val opts = (sens == DEBIT && !rec && t0?.type != "rec") || t0 == null
@@ -410,14 +421,15 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
         if (sens == DEBIT && !rec && t0?.type != "rec") Interrupteur("💳 Payé par carte", "prélevé en fin de mois", carte) { carte = it }
         if (t0 == null) {
             if (sens == DEBIT && !rec) Divider()
-            Interrupteur("🔁 Tous les mois", if (rec) "" else "en faire une récurrente", rec) { rec = it }
+            Interrupteur("🔁 Récurrente", if (rec) "" else "en faire une récurrente", rec) { rec = it }
+            if (rec) Box(Modifier.padding(horizontal = 14.dp)) { FreqChoix(freq) { freq = it } }
             if (rec) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("Jour du mois", 13.sp, K.Tx2, modifier = Modifier.weight(1f))
+                T(if (freq == 1) "Jour du mois" else "Le", 13.sp, K.Tx2, modifier = Modifier.weight(1f))
                 T("‹", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = (((jour.toIntOrNull() ?: 1) + 29) % 31 + 1).toString() })
                 T("le $jour", 14.sp, K.Tx, FontWeight.Bold)
                 T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = ((jour.toIntOrNull() ?: 1) % 31 + 1).toString() })
             }
-            if (rec) Box(Modifier.padding(horizontal = 14.dp)) { MoisPas("À partir de", debut, fond = false) { debut = it } }
+            if (rec) Box(Modifier.padding(horizontal = 14.dp)) { MoisPas(if (freq == 1) "À partir de" else "Première fois en", debut, fond = false) { debut = it } }
         }
     }
 
@@ -432,17 +444,17 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
                 Db.edit { st -> st.copy(tx = st.tx.map {
                     if (it.id != t0.id) it else it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, date = date,
                         displayMonth = if (dm != date.take(7)) dm else null, carte = if (it.type != "rec") sens == DEBIT && carte else it.carte,
-                        epId = if (it.type != "rec") ep else it.epId, just = j)
+                        epId = if (it.type != "rec") ep else it.epId, just = j, note = note.trim().ifEmpty { null })
                 }, ovr = st.ovr - t0.id.toString()) }
                 Nav.notify("Opération modifiée")
             }
             rec -> {
                 val now = System.currentTimeMillis()
-                Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, (jour.toIntOrNull() ?: 1).coerceIn(1, 31), now, debut = debut, epId = ep)) }
+                Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, (jour.toIntOrNull() ?: 1).coerceIn(1, 31), now, debut = debut, epId = ep, freq = freq)) }
                 Db.tick(); Nav.notify("🔁 Récurrente ajoutée")
             }
             else -> {
-                Db.edit { st -> st.copy(tx = st.tx + Tx(idTx, date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else false, epId = ep, just = j)) }
+                Db.edit { st -> st.copy(tx = st.tx + Tx(idTx, date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else false, epId = ep, just = j, note = note.trim().ifEmpty { null })) }
                 val al = if (sens == DEBIT) Logic.budAlert(Db.s, c, dm) else null
                 when {
                     al == null -> Nav.notify((if (sens == DEBIT) "💸 " else "💰 ") + Logic.fmt(v))
@@ -452,6 +464,11 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
             }
         }
         Nav.close()
+    }
+    if (t0 != null) BtnGhost("Dupliquer à aujourd'hui") {
+        val d = Logic.ds(Db.today)
+        val r = Logic.dupTx(Db.s, t0.id, d) ?: return@BtnGhost
+        Db.edit { r.first }; Nav.open(Sheet.EditTx(r.second)); Nav.notify("Copie créée au " + Logic.fmtD(d).take(5))
     }
     if (t0 != null) T("Supprimer", 13.5.sp, K.Re, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
         .clickable { Db.edit { st -> st.copy(tx = st.tx.filter { it.id != t0.id }) }; Nav.close(); Nav.notify("Supprimée") }.padding(12.dp), TextAlign.Center)
@@ -468,6 +485,7 @@ internal fun RecEditSheet(id: String?) {
     var jour by remember { mutableStateOf(r0?.jour ?: 5) }
     var debut by remember { mutableStateOf(r0?.debut ?: Logic.ym(Db.today).let { m -> Db.s.depart?.takeIf { it > m } ?: m }) }
     var ep by remember { mutableStateOf(r0?.epId) }
+    var freq by remember { mutableStateOf(r0?.freq ?: 1) }
     val col = K.Tx
     T("🔁 " + (if (r0 != null) "Récurrente" else "Nouvelle récurrente"), 13.sp, K.Tx2, FontWeight.Bold, Modifier.fillMaxWidth().padding(bottom = 10.dp), TextAlign.Center)
     SensPill(sens) { sens = it; if (cat !in Cats.of(it)) cat = "" }
@@ -477,19 +495,20 @@ internal fun RecEditSheet(id: String?) {
     EpChoix(sens, ep) { ep = it; if (it != null && sens == DEBIT && cat.isEmpty()) cat = Cats.EPARGNE }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        T("Chaque mois", 13.5.sp, K.Tx2, modifier = Modifier.weight(1f))
+        T(if (freq == 1) "Chaque mois" else "Le jour", 13.5.sp, K.Tx2, modifier = Modifier.weight(1f))
         T("‹", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = (jour + 29) % 31 + 1 })
         T("le $jour", 15.sp, K.Tx, FontWeight.Bold)
         T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = jour % 31 + 1 })
     }
-    MoisPas("À partir de", debut) { debut = it }
+    FreqChoix(freq) { freq = it }
+    MoisPas(if (freq == 1) "À partir de" else "Première fois en", debut) { debut = it }
     Spacer(Modifier.height(10.dp))
     Btn(if (r0 != null) "Enregistrer" else "Ajouter", bg = K.Ac) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et nom requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }
-        if (r0 != null) Db.edit { st -> Logic.setRecDebut(st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour, epId = ep) else it }), r0.id, debut) }
-        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now, debut = debut, epId = ep)) } }
+        if (r0 != null) Db.edit { st -> Logic.setRecDebut(st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour, epId = ep, freq = freq) else it }), r0.id, debut) }
+        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now, debut = debut, epId = ep, freq = freq)) } }
         Db.tick(); Nav.close()
     }
     if (r0 != null) T("Supprimer", 13.5.sp, K.Re, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).clickable {

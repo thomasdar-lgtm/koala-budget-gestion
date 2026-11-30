@@ -25,6 +25,7 @@ data class Tx(
     val pointe: Boolean? = null,          // vue sur le relevé bancaire
     val epId: String? = null,             // versement (sortie) ou retrait (entrée) d'un compte d'épargne
     val just: String? = null,             // justificatif (photo / PDF) rangé dans v2/just/
+    val note: String? = null,             // note libre (retrouvée par la recherche)
 ) {
     val mois: String get() = displayMonth ?: date.take(7)
     val signe: Double get() = if (sens == CREDIT) montant else -montant
@@ -42,6 +43,7 @@ data class Rec(
     val fin: String? = null,              // dernier mois actif (crédit)
     val credId: String? = null,
     val epId: String? = null,             // versement / retrait d'épargne chaque mois
+    val freq: Int = 1,                    // tous les 1, 3, 6 ou 12 mois (à partir de « debut »)
 )
 
 data class Cred(
@@ -131,6 +133,7 @@ object Json {
                     pointe = if (t.optBoolean("pointe", false)) true else null,
                     epId = t.str("epId"),
                     just = t.str("just"),
+                    note = t.str("note")?.takeIf { it.isNotBlank() },
                 )
             }
         }
@@ -147,6 +150,7 @@ object Json {
                     jour = (r.num("jour") ?: 5.0).toInt().coerceIn(1, 31),
                     createdAt = r.num("createdAt")?.toLong(),
                     debut = r.str("debut"), fin = r.str("fin"), credId = r.str("credId"), epId = r.str("epId"),
+                    freq = (r.num("freq")?.toInt() ?: 1).let { if (it in listOf(1, 3, 6, 12)) it else 1 },
                 )
             }
         }
@@ -222,6 +226,7 @@ object Json {
                     if (t.pointe == true) put("pointe", true)
                     t.epId?.let { put("epId", it) }
                     t.just?.let { put("just", it) }
+                    t.note?.let { put("note", it) }
                 })
             }
         })
@@ -231,7 +236,7 @@ object Json {
                     put("id", r.id); put("libelle", r.libelle); put("montant", r.montant); put("sens", r.sens)
                     put("categorie", r.categorie); put("jour", r.jour)
                     r.createdAt?.let { put("createdAt", it) }
-                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }; r.epId?.let { put("epId", it) }
+                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }; r.epId?.let { put("epId", it) }; if (r.freq != 1) put("freq", r.freq)
                 })
             }
         })

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -94,13 +95,23 @@ fun HomeScreen() {
         // dépenses du mois par catégorie
         val pc = Logic.parCat(s, ym).take(5)
         if (pc.isNotEmpty()) Card(pad = 14.dp) {
-            T("DÉPENSES DU MOIS", 11.sp, K.Tx2, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
+            val cmp = if (ym == Logic.ym(today)) Logic.comparMois(s, today) else emptyMap()
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("DÉPENSES DU MOIS", 11.sp, K.Tx2, FontWeight.SemiBold, Modifier.weight(1f))
+                if (cmp.isNotEmpty()) T("vs ${Logic.fmtM(Logic.prevM(ym)).substringBefore(' ').lowercase()} au même jour", 10.5.sp, K.Tx3)
+            }
             val mx = pc.maxOf { it.second }
             pc.forEach { (c, v) ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     CatIcon(c, 13.sp); Spacer(Modifier.width(8.dp))
                     T(Cats.court(c), 13.sp, K.Tx, modifier = Modifier.weight(1f), lines = 1)
                     T(Logic.fmt(v), 13.sp, K.Tx, FontWeight.Bold)
+                    cmp[c]?.let { e ->
+                        val d = e.diff
+                        T(if (kotlin.math.abs(d) < 1) "  =" else "  " + (if (d > 0) "+" else "−") + Logic.fmt(kotlin.math.abs(d)).replace(",00", ""),
+                            11.sp, if (kotlin.math.abs(d) < 1) K.Tx3 else if (d > 0) K.Re else K.Gr, FontWeight.SemiBold,
+                            Modifier.widthIn(min = 58.dp), align = TextAlign.End)
+                    }
                 }
                 Bar((v / mx).toFloat(), Brush.horizontalGradient(listOf(catCol(c), catCol(c).copy(alpha = 0.55f))), 6.dp)
                 Spacer(Modifier.height(10.dp))

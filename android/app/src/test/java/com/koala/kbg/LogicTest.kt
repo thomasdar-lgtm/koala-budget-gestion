@@ -337,4 +337,49 @@ class LogicTest {
         s = Logic.delEp(s, "e1")
         assertTrue(s.ep.isEmpty()); assertTrue(s.tx.all { it.epId == null }); assertNull(s.rec[0].epId); eq(0.0, Logic.epTotal(s))
     }
+
+    @Test fun recurrentesEspacees() {
+        val r = Rec("r1", "Assurance auto", 360.0, DEBIT, "Transport & Carburant", 10, debut = "2026-11", freq = 6)
+        assertTrue(Logic.recOn(r, "2026-11")); assertFalse(Logic.recOn(r, "2026-12")); assertTrue(Logic.recOn(r, "2027-05"))
+        assertFalse(Logic.recOn(r, "2026-05")); assertTrue(Logic.recOn(r.copy(freq = 12), "2027-11")); assertFalse(Logic.recOn(r.copy(freq = 12), "2027-05"))
+        val j = Json.parse(Json.write(St(rec = listOf(r)))); assertEquals(6, j.rec[0].freq)
+        assertEquals(1, Json.parse(Json.write(St(rec = listOf(r.copy(freq = 1))))).rec[0].freq)
+    }
+
+    @Test fun notesEtDuplication() {
+        val s = St(tx = listOf(Tx(1, "2026-11-03", "Aspirateur", 199.0, "Divers", DEBIT, pointe = true, just = "1_1.jpg", note = "Garantie 2 ans")))
+        assertEquals(1, Logic.search(s, "garantie").size)
+        assertEquals("Garantie 2 ans", Json.parse(Json.write(s)).tx[0].note)
+        val (s2, nid) = Logic.dupTx(s, 1, "2026-11-30")!!
+        val c = s2.tx.find { it.id == nid }!!
+        assertEquals("2026-11-30", c.date); assertNull(c.pointe); assertNull(c.just); assertEquals("Garantie 2 ans", c.note); eq(199.0, c.montant)
+    }
+
+    @Test fun abonnements() {
+        var s = St(rec = listOf(Rec("r1", "Netflix", 13.49, DEBIT, "Streaming & Numérique", 19, debut = "2026-09"),
+            Rec("r2", "Assurance", 360.0, DEBIT, "Transport & Carburant", 10, debut = "2026-11", freq = 12),
+            Rec("r3", "Salaire", 2400.0, CREDIT, "Revenus Salaire", 28)))
+        listOf("2026-09", "2026-10", "2026-11").forEach { s = Logic.toggleRec(s, "r1", it) }
+        s = Logic.setRecMonth(s, "r1", "2026-09", 10.99)
+        val a = Logic.abos(s, "2026-11")
+        assertEquals(2, a.size); assertEquals("r2", a[0].r.id); eq(30.0, a[0].parMois)
+        val n = a.first { it.r.id == "r1" }; eq(2.5, n.hausse!!); assertEquals("2026-10", n.depuis)
+        s = s.copy(rec = s.rec.map { if (it.id == "r1") it.copy(montant = 15.99) else it })
+        val n2 = Logic.abos(s, "2026-11").first { it.r.id == "r1" }; eq(2.5, n2.hausse!!); assertNull(n2.depuis)
+    }
+
+    @Test fun comparaisonMoisPrecedent() {
+        val s = St(tx = listOf(Tx(1, "2026-10-05", "Leclerc", 80.0, "Alimentation", DEBIT), Tx(2, "2026-10-25", "Leclerc", 100.0, "Alimentation", DEBIT),
+            Tx(3, "2026-11-04", "Leclerc", 120.0, "Alimentation", DEBIT)))
+        val c = Logic.comparMois(s, java.time.LocalDate.parse("2026-11-10"))["Alimentation"]!!
+        eq(120.0, c.cur); eq(80.0, c.prev); eq(40.0, c.diff)
+    }
+
+    @Test fun exportCsv() {
+        val s = St(tx = listOf(Tx(1, "2026-11-03", "Café; croissant", 4.5, "Restaurants & Sorties", DEBIT, carte = false),
+            Tx(2, "2026-11-28", "Salaire", 2400.0, "Revenus Salaire", CREDIT), Tx(3, "2026-10-28", "Salaire", 2400.0, "Revenus Salaire", CREDIT)))
+        val c = Logic.csv(s, listOf("2026-11"))
+        assertTrue(c.startsWith("﻿Date;")); assertTrue(c.contains("03/11/2026;\"Café; croissant\";Restaurants & Sorties;Dépense;-4,50"))
+        assertTrue(c.contains(";Résultat;;;2395,50")); assertFalse(c.contains("28/10/2026"))
+    }
 }

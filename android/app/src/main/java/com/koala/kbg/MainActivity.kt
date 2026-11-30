@@ -111,6 +111,8 @@ sealed class Sheet {
     data class Remb(val credId: String) : Sheet()
     data object PaieLot : Sheet()
     data object CatList : Sheet()
+    data object Abos : Sheet()
+    data object Export : Sheet()
     data class EpDetail(val id: String) : Sheet()
     data class EpEdit(val id: String?) : Sheet()
     data class EpMouv(val id: String, val sens: String) : Sheet()

@@ -275,6 +275,7 @@ fun TxRow(s: St, t: Tx, pointage: Boolean = true, date: Boolean = true, onClick:
                 if (t.just != null) Badge("📎")
                 if (t.epId != null || t.recId != null && Logic.epOf(s, t) != null) Badge("🐷")
             }
+            if (t.note != null) T(t.note, 11.sp, K.Tx3, lines = 1)
         }
         T((if (t.sens == CREDIT) "+" else "-") + Logic.fmt(t.montant), 15.sp, K.Tx, FontWeight.ExtraBold)
         if (pointage) { Spacer(Modifier.width(6.dp)); Pointe(t) }
