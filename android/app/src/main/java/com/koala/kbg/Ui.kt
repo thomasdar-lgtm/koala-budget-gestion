@@ -223,6 +223,7 @@ fun TxRow(s: St, t: Tx, pointage: Boolean = true, date: Boolean = true, onClick:
                 T(Cats.court(c) + (if (date) " · " + Logic.fmtD(t.date).take(5) else ""), 11.5.sp, K.Tx2, lines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (t.type == "rec") Badge("🔁")
                 if (Logic.isCard(t)) Badge("💳")
+                if (t.just != null) Badge("📎")
                 if (t.epId != null || t.recId != null && Logic.epOf(s, t) != null) Badge("🐷")
             }
         }

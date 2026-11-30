@@ -1,5 +1,8 @@
 package com.koala.kbg
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -266,6 +269,34 @@ private fun CatGrid(cats: List<String>, value: String, onChange: (String) -> Uni
     }
 }
 
+/** ticket / facture joint : photo, galerie ou PDF */
+@Composable
+private fun Justif(just: String?, onChange: (String?) -> Unit, onOpen: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) Db.stageCam()?.let { onChange(it) } ?: Nav.notify("Photo illisible", true) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) Db.stageJust(u)?.let { onChange(it) } ?: Nav.notify("Seules les images et les PDF sont acceptés", true) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(12.dp)) {
+        if (just == null) {
+            T("📎 Justificatif", 13.sp, K.Tx, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Puce("📷 Photo", false) { runCatching { cam.launch(Db.camUri(ctx)) }.onFailure { Nav.notify("Appareil photo indisponible", true) } }
+                Puce("🖼️ Image ou PDF", false) { runCatching { pick.launch(arrayOf("image/*", "application/pdf")) } }
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            T(if (Db.isPdf(just)) "📄" else "🧾", 22.sp)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                T("Justificatif joint", 13.5.sp, K.Tx, FontWeight.SemiBold)
+                T(if (Db.isPdf(just)) "PDF" else "Photo", 11.5.sp, K.Tx3)
+            }
+            Puce("Voir", false) { onOpen(just) }
+            Spacer(Modifier.width(6.dp))
+            Puce("Retirer", false) { onChange(null) }
+        }
+    }
+}
+
 /** « 🐷 Vers l'épargne » : choix du compte (rien si aucun compte d'épargne) */
 @Composable
 private fun EpChoix(sens: String, value: String?, onChange: (String?) -> Unit) {
@@ -311,6 +342,8 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var cat by remember { mutableStateOf(t0?.let { Logic.cat(s, it) } ?: "") }
     var carte by remember { mutableStateOf(t0?.carte != false) }
     var ep by remember { mutableStateOf(t0?.epId) }
+    var just by remember { mutableStateOf(t0?.just) }      // nom du justificatif (rangé ou en attente)
+    var tmp by remember { mutableStateOf(false) }           // true = nouveau, pas encore rangé
     var rec by remember { mutableStateOf(false) }
     var jour by remember { mutableStateOf(today.dayOfMonth.toString()) }
     var debut by remember { mutableStateOf(Logic.ym(today).let { m -> s.depart?.takeIf { it > m } ?: m }) }
@@ -370,6 +403,8 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
         }
     }
 
+    if (!rec) Justif(just, { n -> just = n; tmp = n != null }) { Db.openJust(ctx, it) || run { Nav.notify("Impossible d'ouvrir le justificatif", true); true } }
+
     val opts = (sens == DEBIT && !rec && t0?.type != "rec") || t0 == null
     if (opts) Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(vertical = 4.dp)) {
         if (sens == DEBIT && !rec && t0?.type != "rec") Interrupteur("💳 Payé par carte", "prélevé en fin de mois", carte) { carte = it }
@@ -390,12 +425,14 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et description requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }.let { if (sens == CREDIT && it == "Divers") "Revenus Autres" else it }
+        val idTx = t0?.id ?: Logic.nextId(Db.s)
+        val j = if (tmp && just != null) Db.keepJust(just!!, idTx) else just
         when {
             t0 != null -> {
                 Db.edit { st -> st.copy(tx = st.tx.map {
                     if (it.id != t0.id) it else it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, date = date,
                         displayMonth = if (dm != date.take(7)) dm else null, carte = if (it.type != "rec") sens == DEBIT && carte else it.carte,
-                        epId = if (it.type != "rec") ep else it.epId)
+                        epId = if (it.type != "rec") ep else it.epId, just = j)
                 }, ovr = st.ovr - t0.id.toString()) }
                 Nav.notify("Opération modifiée")
             }
@@ -405,7 +442,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
                 Db.tick(); Nav.notify("🔁 Récurrente ajoutée")
             }
             else -> {
-                Db.edit { st -> st.copy(tx = st.tx + Tx(Logic.nextId(st), date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else false, epId = ep)) }
+                Db.edit { st -> st.copy(tx = st.tx + Tx(idTx, date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else false, epId = ep, just = j)) }
                 val al = if (sens == DEBIT) Logic.budAlert(Db.s, c, dm) else null
                 when {
                     al == null -> Nav.notify((if (sens == DEBIT) "💸 " else "💰 ") + Logic.fmt(v))

@@ -12,6 +12,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.app.ActivityOptionsCompat
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -66,7 +72,16 @@ class ScreensShot {
 
     @Composable
     private fun SheetFrame(content: @Composable () -> Unit) = KbgTheme {
-        Column(Modifier.fillMaxSize().background(K.Sf).verticalScroll(rememberScrollState()).padding(18.dp)) { content() }
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides registre) {
+            Column(Modifier.fillMaxSize().background(K.Sf).verticalScroll(rememberScrollState()).padding(18.dp)) { content() }
+        }
+    }
+
+    /** pas d'activité dans les captures : appareil photo / sélecteur factices */
+    private val registre = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {}
+        }
     }
 
     private fun shot(name: String, tab: String = "home", content: @Composable () -> Unit) {
@@ -118,5 +133,7 @@ class ScreensShot {
     @Test fun epSeul() { Db.preview(avecEp().copy(cred = emptyList()), day); Nav.tab = "credits"; paparazzi.snapshot("33_epargne_seule") { Frame { CreditsScreen() } } }
     @Test fun epDetail() { Db.preview(avecEp(), day); paparazzi.snapshot("31_ep_detail") { SheetFrame { EpDetailSheet("e1") } } }
     @Test fun epAjout() { Db.preview(avecEp(), day); Nav.tab = "saisie"; paparazzi.snapshot("32_ep_ajout") { SheetFrame { TxFormSheet(null) } } }
+    @Test fun justif() { Db.preview(sample().let { it.copy(tx = it.tx.map { t -> if (t.id == 4L) t.copy(just = "4_1.jpg") else t }) }, day)
+        paparazzi.snapshot("34_justificatif") { SheetFrame { TxFormSheet(4) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

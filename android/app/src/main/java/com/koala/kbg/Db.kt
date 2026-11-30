@@ -31,6 +31,8 @@ object Db {
         store = Store(File(app.filesDir, "v2"))
         s = runCatching { Json.parse(store.load()) }.getOrNull() ?: St()
         tick()
+        val garde = s.tx.mapNotNull { it.just }.toSet()
+        io.execute { runCatching { menageJust(garde) } }
     }
 
     /** réglages propres au téléphone (pas dans les données) */
@@ -151,6 +153,69 @@ object Db {
         ctx.startActivity(Intent.createChooser(send, "Partager le bulletin"))
         true
     }.getOrDefault(false)
+
+    // ── justificatifs (photo / PDF d'une dépense, sur le téléphone seulement) ──
+    private fun justDir() = File(app.filesDir, "v2/just").apply { mkdirs() }
+    private fun tmpDir() = File(app.cacheDir, "just_tmp").apply { mkdirs() }
+    private fun camFile() = File(tmpDir(), "camera.jpg")
+    /** fichier d'un justificatif : rangé (v2/just) ou en attente (cache) */
+    fun justFile(n: String): File = File(justDir(), n).takeIf { it.exists() } ?: File(tmpDir(), n)
+    fun isPdf(n: String) = n.endsWith(".pdf")
+
+    /** adresse où l'appareil photo enregistre la photo */
+    fun camUri(ctx: Context): Uri { camFile().delete(); return FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", camFile()) }
+    fun stageCam(): String? = runCatching { val f = camFile(); if (!f.exists() || f.length() == 0L) null else image(f.readBytes(), f).also { f.delete() } }.getOrNull()
+
+    /** photo de la galerie ou PDF : mis de côté jusqu'à l'enregistrement de l'opération */
+    fun stageJust(uri: Uri): String? = runCatching {
+        val b = app.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        if (b.size >= 5 && String(b, 0, 5, Charsets.ISO_8859_1) == "%PDF-") {
+            val n = "t${System.currentTimeMillis()}.pdf"; File(tmpDir(), n).writeBytes(b); n
+        } else image(b, null)
+    }.getOrNull()
+
+    /** image réduite (2400 px max), remise à l'endroit, en JPEG */
+    private fun image(b: ByteArray, src: File?): String? {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        if (o.outWidth <= 0) return null
+        var k = 1; while (maxOf(o.outWidth, o.outHeight) / (k * 2) >= 2400) k *= 2
+        var bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = k }) ?: return null
+        val rot = runCatching {
+            val ex = if (src != null) android.media.ExifInterface(src.path) else android.media.ExifInterface(java.io.ByteArrayInputStream(b))
+            when (ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f; android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f; else -> 0f }
+        }.getOrDefault(0f)
+        if (rot != 0f) bm = android.graphics.Bitmap.createBitmap(bm, 0, 0, bm.width, bm.height, android.graphics.Matrix().apply { postRotate(rot) }, true)
+        val n = "t${System.currentTimeMillis()}.jpg"
+        File(tmpDir(), n).outputStream().use { bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        return n
+    }
+
+    /** range le justificatif en attente pour l'opération ; renvoie son nom */
+    fun keepJust(tmp: String, txId: Long): String? {
+        val f = File(tmpDir(), tmp); if (!f.exists()) return null
+        val n = "${txId}_${System.currentTimeMillis()}." + tmp.substringAfterLast('.')
+        val d = File(justDir(), n)
+        return if (f.renameTo(d) || runCatching { f.copyTo(d, true); f.delete() }.isSuccess) n else null
+    }
+
+    fun openJust(ctx: Context, n: String): Boolean = runCatching {
+        val f = justFile(n); if (!f.exists()) return false
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, if (isPdf(n)) "application/pdf" else "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    }.getOrDefault(false)
+
+    /** justificatifs plus utilisés : supprimés après 30 jours s'ils ne sont dans aucune sauvegarde */
+    private fun menageJust(garde: Set<String>) {
+        File(app.cacheDir, "just_tmp").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete() }
+        val orphelins = justDir().listFiles()?.filter { it.name !in garde && System.currentTimeMillis() - it.lastModified() > 30 * 86_400_000L } ?: return
+        if (orphelins.isEmpty()) return
+        val textes = store.infos().mapNotNull { runCatching { store.read(it.name) }.getOrNull() }
+        orphelins.forEach { f -> if (textes.none { it.contains(f.name) }) f.delete() }
+    }
 
     // ── import / sauvegardes / partage ──────────────────────
     fun importFrom(uri: Uri): Boolean {

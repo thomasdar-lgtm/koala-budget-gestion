@@ -24,6 +24,7 @@ data class Tx(
     val carte: Boolean? = null,           // dépense payée par carte à débit différé (null = oui)
     val pointe: Boolean? = null,          // vue sur le relevé bancaire
     val epId: String? = null,             // versement (sortie) ou retrait (entrée) d'un compte d'épargne
+    val just: String? = null,             // justificatif (photo / PDF) rangé dans v2/just/
 ) {
     val mois: String get() = displayMonth ?: date.take(7)
     val signe: Double get() = if (sens == CREDIT) montant else -montant
@@ -129,6 +130,7 @@ object Json {
                     carte = if (t.has("carte") && !t.isNull("carte")) t.optBoolean("carte") else null,
                     pointe = if (t.optBoolean("pointe", false)) true else null,
                     epId = t.str("epId"),
+                    just = t.str("just"),
                 )
             }
         }
@@ -219,6 +221,7 @@ object Json {
                     t.carte?.let { put("carte", it) }
                     if (t.pointe == true) put("pointe", true)
                     t.epId?.let { put("epId", it) }
+                    t.just?.let { put("just", it) }
                 })
             }
         })

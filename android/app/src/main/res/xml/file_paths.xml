@@ -3,4 +3,6 @@
     <cache-path name="updates" path="updates/" />
     <cache-path name="share" path="share/" />
     <files-path name="paie" path="v2/paie/" />
+    <files-path name="just" path="v2/just/" />
+    <cache-path name="justtmp" path="just_tmp/" />
 </paths>
