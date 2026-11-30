@@ -281,8 +281,8 @@ private fun Justif(just: String?, onChange: (String?) -> Unit, onOpen: (String) 
         if (just == null) {
             T("📎 Justificatif", 13.sp, K.Tx, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Puce("📷 Photo", false) { runCatching { cam.launch(Db.camUri(ctx)) }.onFailure { Nav.notify("Appareil photo indisponible", true) } }
-                Puce("🖼️ Image ou PDF", false) { runCatching { pick.launch(arrayOf("image/*", "application/pdf")) } }
+                Puce("📷 Photo", false, K.Sf3) { runCatching { cam.launch(Db.camUri(ctx)) }.onFailure { Nav.notify("Appareil photo indisponible", true) } }
+                Puce("🖼️ Image ou PDF", false, K.Sf3) { runCatching { pick.launch(arrayOf("image/*", "application/pdf")) } }
             }
         } else Row(verticalAlignment = Alignment.CenterVertically) {
             T(if (Db.isPdf(just)) "📄" else "🧾", 22.sp)
@@ -290,9 +290,9 @@ private fun Justif(just: String?, onChange: (String?) -> Unit, onOpen: (String) 
                 T("Justificatif joint", 13.5.sp, K.Tx, FontWeight.SemiBold)
                 T(if (Db.isPdf(just)) "PDF" else "Photo", 11.5.sp, K.Tx3)
             }
-            Puce("Voir", false) { onOpen(just) }
+            Puce("Voir", false, K.Sf3) { onOpen(just) }
             Spacer(Modifier.width(6.dp))
-            Puce("Retirer", false) { onChange(null) }
+            Puce("Retirer", false, K.Sf3) { onChange(null) }
         }
     }
 }
@@ -305,8 +305,8 @@ private fun EpChoix(sens: String, value: String?, onChange: (String?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(12.dp)) {
         T(if (sens == DEBIT) "🐷 Vers l'épargne" else "🐷 Depuis l'épargne", 13.sp, K.Tx, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Puce("Non", value == null) { onChange(null) }
-            eps.forEach { e -> Puce(e.ico + " " + e.nom, value == e.id) { onChange(e.id) } }
+            Puce("Non", value == null, K.Sf3) { onChange(null) }
+            eps.forEach { e -> Puce(e.ico + " " + e.nom, value == e.id, K.Sf3) { onChange(e.id) } }
         }
     }
 }
@@ -321,8 +321,8 @@ private fun Interrupteur(titre: String, sous: String, on: Boolean, onChange: (Bo
 }
 
 @Composable
-private fun Puce(l: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) K.Ac.copy(alpha = 0.2f) else K.Sf2)
+private fun Puce(l: String, on: Boolean, fond: Color = K.Sf2, onClick: () -> Unit) {
+    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) K.Ac.copy(alpha = 0.2f) else fond)
         .border(1.dp, if (on) K.Ac else Color.Transparent, RoundedCornerShape(10.dp)).clickable(onClick = onClick)
         .padding(horizontal = 13.dp, vertical = 9.dp)) { T(l, 13.sp, if (on) K.Tx else K.Tx2, FontWeight.SemiBold) }
 }
