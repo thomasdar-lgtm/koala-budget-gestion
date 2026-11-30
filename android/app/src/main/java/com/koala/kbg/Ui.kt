@@ -225,7 +225,7 @@ fun TxRow(s: St, t: Tx, pointage: Boolean = true, date: Boolean = true, onClick:
                 if (Logic.isCard(t)) Badge("💳")
             }
         }
-        T((if (t.sens == CREDIT) "+" else "-") + Logic.fmt(t.montant), 15.sp, if (t.sens == CREDIT) K.Gr else K.Tx, FontWeight.ExtraBold)
+        T((if (t.sens == CREDIT) "+" else "-") + Logic.fmt(t.montant), 15.sp, K.Tx, FontWeight.ExtraBold)
         if (pointage) { Spacer(Modifier.width(6.dp)); Pointe(t) }
     }
 }

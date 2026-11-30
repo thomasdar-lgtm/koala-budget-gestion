@@ -290,4 +290,16 @@ class LogicTest {
         eq(2249.14, r.reel); eq(2199.14, r.prev)
         eq(2119.14, Logic.calcSoldes(s, "2026-12", LocalDate.of(2026, 12, 1)).prev)
     }
+
+    @Test fun prochainsPrelevements() {
+        val s = St(rec = listOf(
+            Rec("r1", "Loyer", 600.0, DEBIT, "Logement & Charges", 1, createdAt = 1),
+            Rec("r2", "Box", 30.0, DEBIT, "Factures & Abonnements", 30, createdAt = 1),
+            Rec("r3", "Salaire", 1800.0, CREDIT, "Revenus Salaire", 2, createdAt = 1),
+            Rec("r4", "EDF", 74.0, DEBIT, "Factures & Abonnements", 15, createdAt = 1),
+        ), recDone = mapOf("2026-11" to listOf("r2")), depart = "2026-11")
+        val p = Logic.prochains(s, LocalDate.of(2026, 11, 28))
+        assertEquals(listOf("Loyer"), p.map { it.r.libelle }); assertEquals("2026-12-01", p[0].date)
+        assertEquals(listOf("Box", "Loyer"), Logic.prochains(s.copy(recDone = emptyMap()), LocalDate.of(2026, 11, 28)).map { it.r.libelle })
+    }
 }

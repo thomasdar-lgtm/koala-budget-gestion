@@ -91,9 +91,9 @@ fun OpsScreen() {
             }
             Spacer(Modifier.height(14.dp))
             Row {
-                MoisStat("Entrées", "+" + Logic.fmt(rev), K.Gr, Modifier.weight(1f))
-                MoisStat("Sorties", "-" + Logic.fmt(dep), K.Re, Modifier.weight(1f))
-                MoisStat("Solde", (if (rev - dep >= 0) "+" else "-") + Logic.fmt(rev - dep), Color.White, Modifier.weight(1f))
+                MoisStat("Entrées", "+" + Logic.fmt(rev), Color.White, Modifier.weight(1f))
+                MoisStat("Sorties", "-" + Logic.fmt(dep), Color.White, Modifier.weight(1f))
+                MoisStat("Solde", (if (rev - dep >= 0) "+" else "-") + Logic.fmt(rev - dep), if (rev - dep >= 0) K.Gr else K.Re, Modifier.weight(1f))
             }
             if (recs.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
@@ -193,7 +193,7 @@ private fun SearchOps(s: St, q: String) {
     val net = r.sumOf { it.signe }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
         T("${r.size} résultat" + (if (r.size > 1) "s" else ""), 12.5.sp, K.Tx2, modifier = Modifier.weight(1f))
-        if (r.isNotEmpty()) T((if (net >= 0) "+" else "-") + Logic.fmt(net), 12.5.sp, if (net >= 0) K.Gr else K.Re, FontWeight.Bold)
+        if (r.isNotEmpty()) T((if (net >= 0) "+" else "-") + Logic.fmt(net), 12.5.sp, K.Tx, FontWeight.Bold)
     }
     val shown = r.take(30 * page)
     Card(pad = 12.dp) {
@@ -209,7 +209,7 @@ private fun SearchOps(s: St, q: String) {
 private fun SensPill(sens: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(4.dp)) {
         listOf(DEBIT to "Dépense", CREDIT to "Entrée").forEach { (k, l) ->
-            val on = sens == k; val c = if (k == DEBIT) K.Re else K.Gr
+            val on = sens == k; val c = K.Ac
             Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (on) c.copy(alpha = 0.2f) else Color.Transparent)
                 .clickable { onChange(k) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 T(l, 14.sp, if (on) c else K.Tx3, FontWeight.Bold)
@@ -301,7 +301,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var debut by remember { mutableStateOf(Logic.ym(today).let { m -> s.depart?.takeIf { it > m } ?: m }) }
     val focus = remember { FocusRequester() }
     val habits = remember(sens) { if (t0 == null) Logic.habits(s, sens, today) else emptyList() }
-    val col = if (sens == DEBIT) K.Re else K.Gr
+    val col = K.Tx
     fun fill(t: Tx, withAmount: Boolean) {
         if (withAmount) amt = numStr(t.montant)
         lib = t.libelle
@@ -370,7 +370,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
         }
     }
 
-    Btn(when { t0 != null -> "Enregistrer"; rec -> "Ajouter la récurrente"; sens == DEBIT -> "Ajouter la dépense"; else -> "Ajouter l'entrée" }, bg = col.copy(alpha = 0.9f)) {
+    Btn(when { t0 != null -> "Enregistrer"; rec -> "Ajouter la récurrente"; sens == DEBIT -> "Ajouter la dépense"; else -> "Ajouter l'entrée" }, bg = K.Ac) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et description requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }.let { if (sens == CREDIT && it == "Divers") "Revenus Autres" else it }
@@ -413,7 +413,7 @@ internal fun RecEditSheet(id: String?) {
     var cat by remember { mutableStateOf(r0?.categorie ?: "") }
     var jour by remember { mutableStateOf(r0?.jour ?: 5) }
     var debut by remember { mutableStateOf(r0?.debut ?: Logic.ym(Db.today).let { m -> Db.s.depart?.takeIf { it > m } ?: m }) }
-    val col = if (sens == DEBIT) K.Re else K.Gr
+    val col = K.Tx
     T("🔁 " + (if (r0 != null) "Récurrente" else "Nouvelle récurrente"), 13.sp, K.Tx2, FontWeight.Bold, Modifier.fillMaxWidth().padding(bottom = 10.dp), TextAlign.Center)
     SensPill(sens) { sens = it; if (cat !in Cats.of(it)) cat = "" }
     Montant(amt, col) { amt = it }
@@ -428,7 +428,7 @@ internal fun RecEditSheet(id: String?) {
     }
     MoisPas("À partir de", debut) { debut = it }
     Spacer(Modifier.height(10.dp))
-    Btn(if (r0 != null) "Enregistrer" else "Ajouter", bg = col.copy(alpha = 0.9f)) {
+    Btn(if (r0 != null) "Enregistrer" else "Ajouter", bg = K.Ac) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et nom requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }
@@ -450,7 +450,7 @@ internal fun RecMonthSheet(rid: String, ym: String) {
     val r = s.rec.find { it.id == rid } ?: run { Nav.close(); return }
     val t = Logic.recTxOf(s, r, ym)
     var amt by remember { mutableStateOf(numStr(t?.montant ?: Logic.recAmt(s, r, ym))) }
-    val col = if (r.sens == DEBIT) K.Re else K.Gr
+    val col = K.Tx
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconBox(r.categorie, r.sens)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -459,7 +459,7 @@ internal fun RecMonthSheet(rid: String, ym: String) {
         }
     }
     Montant(amt, col) { amt = it }
-    Btn(if (t != null) "Enregistrer" else "Marquer comme passée", bg = col.copy(alpha = 0.9f)) {
+    Btn(if (t != null) "Enregistrer" else "Marquer comme passée", bg = K.Ac) {
         val v = num(amt)
         if (v == null || v <= 0) { Nav.notify("Montant invalide", true); return@Btn }
         Db.edit { Logic.setRecMonth(it, rid, ym, v) }; Nav.close()

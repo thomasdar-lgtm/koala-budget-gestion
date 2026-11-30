@@ -50,7 +50,7 @@ fun HomeScreen() {
         Header("KBG", icon = { Image(painterResource(R.drawable.logo), null, Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))) })
         Hero {
             HeroLabel("Solde")
-            HeroAmount(Logic.fmtS(so.reel), if (so.reel >= 0) Color.White else K.Re) { Nav.open(Sheet.Solde) }
+            HeroAmount(Logic.fmtS(so.reel), if (so.reel >= 0) K.Gr else K.Re) { Nav.open(Sheet.Solde) }
             if (so.anchor == null) T("Saisir mon solde bancaire ›", 12.5.sp, K.Ye, modifier = Modifier.padding(top = 2.dp).clickable { Nav.open(Sheet.Solde) })
             Chips {
                 Chip("Fin de mois", Logic.fmtS(so.prev), if (so.prev >= 0) Color.White else K.Re)
@@ -61,8 +61,8 @@ fun HomeScreen() {
             T("${Logic.fmtM(ym)} · jour $day/$jours", 11.sp, K.HeroLbl, modifier = Modifier.fillMaxWidth().padding(top = 5.dp), align = TextAlign.End)
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kpi("Entrées", (if (rev > 0) "+" else "") + Logic.fmt(rev), K.Gr)
-            Kpi("Sorties", (if (dep > 0) "-" else "") + Logic.fmt(dep), K.Re)
+            Kpi("Entrées", (if (rev > 0) "+" else "") + Logic.fmt(rev))
+            Kpi("Sorties", (if (dep > 0) "-" else "") + Logic.fmt(dep))
         }
         // bilan du mois écoulé : les 7 premiers jours, jusqu'à fermeture
         val pym = Logic.prevM(ym)
@@ -71,12 +71,39 @@ fun HomeScreen() {
             if (!b.vide) BilanCard(b, onOpen = { Nav.anTab = "bilan"; Nav.anYM = pym; Nav.go("analyse") },
                 onClose = { Nav.bilanVu = pym; Db.setPref("bilanVu", pym) })
         }
-        // prélèvements des 3 prochains jours
-        val done = Logic.done(s, ym)
-        val soon = Logic.recsOf(s, ym).filter { it.id !in done && it.sens == DEBIT && it.jour in day..(day + 3) }.sortedBy { it.jour }
-        if (soon.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(10.dp)).background(K.Sf).padding(horizontal = 12.dp, vertical = 9.dp)) {
-                T("📅 " + soon.joinToString(" · ") { "${it.libelle} ${Logic.fmt(Logic.recAmt(s, it, ym))} le ${it.jour}" }, 12.5.sp, K.Tx2)
+        // prélèvements des 7 prochains jours
+        val soon = Logic.prochains(s, today)
+        if (soon.isNotEmpty()) Card(pad = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+                T("PROCHAINS PRÉLÈVEMENTS", 11.sp, K.Tx2, FontWeight.SemiBold, Modifier.weight(1f))
+                T("-" + Logic.fmt(soon.sumOf { it.montant }), 12.sp, K.Tx3, FontWeight.SemiBold)
+            }
+            soon.forEachIndexed { i, p ->
+                if (i > 0) Divider()
+                Row(Modifier.fillMaxWidth().clickable { Nav.open(Sheet.RecMonth(p.r.id, p.date.take(7))) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBox(p.r.categorie, p.r.sens, 36.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        T(p.r.libelle, 14.sp, K.Tx, FontWeight.SemiBold, lines = 1)
+                        T(when (p.date) { Logic.ds(today) -> "Aujourd'hui"; Logic.ds(today.plusDays(1)) -> "Demain"
+                            else -> jourCourt(p.date) }, 11.5.sp, K.Tx2)
+                    }
+                    T("-" + Logic.fmt(p.montant), 14.sp, K.Tx, FontWeight.Bold)
+                }
+            }
+        }
+        // dépenses du mois par catégorie
+        val pc = Logic.parCat(s, ym).take(5)
+        if (pc.isNotEmpty()) Card(pad = 14.dp) {
+            T("DÉPENSES DU MOIS", 11.sp, K.Tx2, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
+            val mx = pc.maxOf { it.second }
+            pc.forEach { (c, v) ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CatIcon(c, 13.sp); Spacer(Modifier.width(8.dp))
+                    T(Cats.court(c), 13.sp, K.Tx, modifier = Modifier.weight(1f), lines = 1)
+                    T(Logic.fmt(v), 13.sp, K.Tx, FontWeight.Bold)
+                }
+                Bar((v / mx).toFloat(), Brush.horizontalGradient(listOf(catCol(c), catCol(c).copy(alpha = 0.55f))), 6.dp)
+                Spacer(Modifier.height(10.dp))
             }
         }
         Card {
@@ -111,8 +138,8 @@ fun BilanCard(b: Logic.Bilan, onOpen: (() -> Unit)? = null, onClose: (() -> Unit
             if (onClose != null) T("✕", 16.sp, K.Tx3, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose).padding(6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-            Column(Modifier.weight(1f)) { T("Entrées", 11.sp, K.Tx2); T("+" + Logic.fmt(b.rev), 14.sp, K.Gr, FontWeight.Bold) }
-            Column(Modifier.weight(1f)) { T("Sorties", 11.sp, K.Tx2); T("-" + Logic.fmt(b.dep), 14.sp, K.Re, FontWeight.Bold) }
+            Column(Modifier.weight(1f)) { T("Entrées", 11.sp, K.Tx2); T("+" + Logic.fmt(b.rev), 14.sp, K.Tx, FontWeight.Bold) }
+            Column(Modifier.weight(1f)) { T("Sorties", 11.sp, K.Tx2); T("-" + Logic.fmt(b.dep), 14.sp, K.Tx, FontWeight.Bold) }
             Column(Modifier.weight(1f)) { T("Résultat", 11.sp, K.Tx2); T((if (b.net >= 0) "+" else "-") + Logic.fmt(b.net), 14.sp, if (b.net >= 0) K.Gr else K.Re, FontWeight.Bold) }
         }
         b.soldeFin?.let { KV("Solde en fin de mois", Logic.fmtS(it)) }
@@ -244,3 +271,7 @@ fun CreditsScreen() {
         Btn("＋ Nouveau crédit") { Nav.open(Sheet.CreditEdit(null)) }
     }
 }
+
+private val JC = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+/** « ven. 4 » */
+private fun jourCourt(d: String): String = runCatching { val x = java.time.LocalDate.parse(d); JC[x.dayOfWeek.value - 1] + " " + x.dayOfMonth }.getOrDefault(d)

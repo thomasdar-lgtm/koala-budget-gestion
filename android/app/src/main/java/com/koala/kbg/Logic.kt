@@ -509,6 +509,13 @@ object Logic {
     /** mois proposé pour un nouveau bulletin : le mois en cours à partir du 20, sinon le précédent */
     fun paieMoisDefaut(today: LocalDate): String = if (today.dayOfMonth >= 20) ym(today) else prevM(ym(today))
 
+    /** prélèvements récurrents des n prochains jours (mois suivant compris), pas encore passés */
+    data class Prochain(val r: Rec, val date: String, val montant: Double)
+    fun prochains(s: St, today: LocalDate, n: Int = 7): List<Prochain> = (0 until n).flatMap { k ->
+        val d = today.plusDays(k.toLong()); val ym = ym(d); val dd = ds(d)
+        recsOf(s, ym).filter { it.sens == DEBIT && it.id !in done(s, ym) && dayOf(ym, it.jour) == dd }.map { Prochain(it, dd, recAmt(s, it, ym)) }
+    }
+
     // ── pointage ────────────────────────────────────────────
     fun togglePointe(s: St, id: Long): St =
         s.copy(tx = s.tx.map { if (it.id == id) it.copy(pointe = if (it.pointe == true) null else true) else it })

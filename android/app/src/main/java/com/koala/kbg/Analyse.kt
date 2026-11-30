@@ -97,7 +97,7 @@ private fun CatTab() {
                 Spacer(Modifier.width(10.dp)); CatIcon(c, 14.sp); Spacer(Modifier.width(6.dp))
                 T(c, 13.5.sp, K.Tx, modifier = Modifier.weight(1f), lines = 1)
                 Column(horizontalAlignment = Alignment.End) {
-                    T(Logic.fmt(v), 13.5.sp, K.Re, FontWeight.Bold); T("${Math.round(v / total * 100)} %", 11.sp, K.Tx3)
+                    T(Logic.fmt(v), 13.5.sp, K.Tx, FontWeight.Bold); T("${Math.round(v / total * 100)} %", 11.sp, K.Tx3)
                 }
             }
         }
@@ -132,8 +132,8 @@ private fun MoisTab() {
     val db = ms.map { m -> s.tx.filter { it.mois == m && it.sens == DEBIT }.sumOf { it.montant } }
     Card {
         Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(K.Gr)); T("  Entrées    ", 12.sp, K.Tx2)
-            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(K.Re)); T("  Sorties", 12.sp, K.Tx2)
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(K.HeroLbl)); T("  Entrées    ", 12.sp, K.Tx2)
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(K.Tx3)); T("  Sorties", 12.sp, K.Tx2)
         }
         BarChart(ms.map { Logic.MFR[it.substring(5, 7).toInt() - 1] }, cr, db)
     }
@@ -213,7 +213,7 @@ private fun BarChart(labels: List<String>, a: List<Double>, b: List<Double>) {
         val lp = labelPaint(10.dp.toPx(), Paint.Align.CENTER)
         labels.forEachIndexed { i, l ->
             val cx = left + gw * i + gw / 2
-            listOf(a[i] to K.Gr, b[i] to K.Re).forEachIndexed { k, (x, c) ->
+            listOf(a[i] to K.HeroLbl, b[i] to K.Tx3).forEachIndexed { k, (x, c) ->
                 val bh = (x / hi * h).toFloat()
                 drawRoundRect(c.copy(alpha = 0.75f), Offset(cx - bw - 1.5f + k * (bw + 3f), top + h - bh), Size(bw, bh),
                     androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
