@@ -233,7 +233,7 @@ private fun RevCard(c: Cred, e: Logic.Etat) {
 fun CreditsScreen() {
     val s = Db.s; val today = Db.today; val t = Logic.crTotaux(s, today)
     Page {
-        Header("Crédits", icon = { TabIcon(R.drawable.nav_cred) })
+        Header("Crédits & Épargne", icon = { TabIcon(R.drawable.nav_cred) })
         Hero {
             HeroLabel("Capital restant dû")
             HeroAmount(Logic.fmt(t.cap))
@@ -269,7 +269,32 @@ fun CreditsScreen() {
                 }
             }
         Btn("＋ Nouveau crédit") { Nav.open(Sheet.CreditEdit(null)) }
+        EpargneSection(s, today)
     }
+}
+
+@Composable
+private fun EpargneSection(s: St, today: java.time.LocalDate) {
+    val ym = Logic.ym(today)
+    Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        T("ÉPARGNE", 11.sp, K.Tx3, FontWeight.Bold, Modifier.weight(1f))
+        if (s.ep.isNotEmpty()) { T("Total ", 12.sp, K.Tx2); T(Logic.fmt(Logic.epTotal(s)), 14.sp, K.Tx, FontWeight.ExtraBold) }
+    }
+    if (s.ep.isEmpty()) Card { Empty("🐷", "Aucun compte d'épargne.\nAjoute-en un, puis indique dans une sortie qu'elle va vers l'épargne.") }
+    s.ep.forEach { e ->
+        val tot = Logic.epSolde(s, e.id); val mois = Logic.epMois(s, e.id, ym)
+        Card(Modifier.clickable { Nav.open(Sheet.EpDetail(e.id)) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(K.Gr.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { T(e.ico, 20.sp) }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    T(e.nom, 15.sp, K.Tx, FontWeight.Bold, lines = 1)
+                    T(if (mois == 0.0) "rien ce mois-ci" else (if (mois > 0) "+" else "") + Logic.fmt(mois) + " ce mois-ci", 12.sp, K.Tx2)
+                }
+                T(Logic.fmt(tot), 17.sp, K.Tx, FontWeight.ExtraBold)
+            }
+        }
+    }
+    BtnGhost("＋ Nouveau compte d'épargne") { Nav.open(Sheet.EpEdit(null)) }
 }
 
 private val JC = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")

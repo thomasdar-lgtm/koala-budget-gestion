@@ -86,7 +86,7 @@ object Logic {
             if (recTxOf(s, r, ym) == null) {
                 tx = tx + Tx(
                     id = nextId(s), date = dayOf(ym, r.jour), libelle = r.libelle, montant = recAmt(s, r, ym),
-                    categorie = r.categorie, sens = r.sens, type = "rec", displayMonth = ym, recId = r.id,
+                    categorie = r.categorie, sens = r.sens, type = "rec", displayMonth = ym, recId = r.id, epId = r.epId,
                 )
             }
             s.copy(tx = tx, recDone = s.recDone + (ym to d + rid))
@@ -333,7 +333,7 @@ object Logic {
     }
 
     /** entrée comptée comme revenu (un tirage de crédit n'en est pas un) */
-    fun isRevenu(s: St, t: Tx) = t.sens == CREDIT && cat(s, t) != Cats.CREDITS
+    fun isRevenu(s: St, t: Tx) = t.sens == CREDIT && cat(s, t) != Cats.CREDITS && epOf(s, t) == null
 
     /** prêt d'une personne : nouveau prêt (l'argent reçu peut arriver en entrée sur le compte) */
     fun addPerso(s: St, id: String, nom: String, montant: Double, date: String, recu: Boolean): St {
@@ -592,5 +592,30 @@ object Logic {
         rec = s.rec.map { if (it.categorie == de) it.copy(categorie = vers) else it },
         ovr = s.ovr.mapValues { (_, v) -> if (v == de) vers else v },
         bud = LinkedHashMap<String, Double>().apply { s.bud.forEach { (k, v) -> put(if (k == de) vers else k, v) } },
+    )
+
+    // ── épargne ──
+    /** compte d'épargne de l'opération (directement, ou par sa récurrente) */
+    fun epOf(s: St, t: Tx): String? = (t.epId ?: t.recId?.let { r -> s.rec.find { it.id == r }?.epId })?.takeIf { e -> s.ep.any { it.id == e } }
+    fun epMouvs(s: St, id: String): List<Tx> = s.tx.filter { epOf(s, it) == id }.sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+    fun epSolde(s: St, id: String): Double = r2(epMouvs(s, id).sumOf { if (it.sens == DEBIT) it.montant else -it.montant })
+    fun epMois(s: St, id: String, ym: String): Double = r2(epMouvs(s, id).filter { it.mois == ym }.sumOf { if (it.sens == DEBIT) it.montant else -it.montant })
+    fun epTotal(s: St): Double = r2(s.ep.sumOf { epSolde(s, it.id) })
+
+    fun saveEp(s: St, e: Ep): St = if (s.ep.any { it.id == e.id }) s.copy(ep = s.ep.map { if (it.id == e.id) e else it }) else s.copy(ep = s.ep + e)
+
+    /** versement (sens = DEBIT, sort du compte courant) ou retrait (CREDIT, y revient) */
+    fun addEpMouv(s: St, id: String, sens: String, date: String, montant: Double): St {
+        val e = s.ep.find { it.id == id } ?: return s
+        val t = Tx(nextId(s), date, (if (sens == DEBIT) "Épargne " else "Retrait ") + e.nom, r2(montant),
+            if (sens == DEBIT) Cats.EPARGNE else Cats.REV_AUTRES, sens, carte = false, epId = id)
+        return s.copy(tx = s.tx + t)
+    }
+
+    /** supprime le compte : ses opérations restent, sans lien avec l'épargne */
+    fun delEp(s: St, id: String): St = s.copy(
+        ep = s.ep.filter { it.id != id },
+        tx = s.tx.map { if (it.epId == id) it.copy(epId = null) else it },
+        rec = s.rec.map { if (it.epId == id) it.copy(epId = null) else it },
     )
 }

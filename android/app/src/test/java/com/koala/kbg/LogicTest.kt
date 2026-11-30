@@ -321,4 +321,20 @@ class LogicTest {
         assertTrue(s.cats.isEmpty()); assertEquals("Divers", s.tx[1].categorie); assertEquals("Divers", s.rec[0].categorie); assertNull(s.bud["Chiens"])
         Cats.perso = emptyList()
     }
+
+    @Test fun epargne() {
+        var s = Logic.saveEp(St(), Ep("e1", "Livret A"))
+        s = Logic.addEpMouv(s, "e1", DEBIT, "2026-11-05", 100.0)
+        s = Logic.addEpMouv(s, "e1", CREDIT, "2026-11-20", 30.0)
+        s = s.copy(rec = listOf(Rec("r1", "Virement Livret", 50.0, DEBIT, Cats.EPARGNE, 10, debut = "2026-12", epId = "e1")))
+        s = Logic.toggleRec(s, "r1", "2026-12")
+        assertEquals("e1", s.tx.last().epId)
+        eq(120.0, Logic.epSolde(s, "e1")); eq(70.0, Logic.epMois(s, "e1", "2026-11")); eq(50.0, Logic.epMois(s, "e1", "2026-12"))
+        assertFalse(Logic.isRevenu(s, s.tx[1]))   // un retrait n'est pas un revenu
+        assertEquals(Cats.EPARGNE, s.tx[0].categorie)
+        val j = Json.parse(Json.write(s))
+        assertEquals(s.ep, j.ep); assertEquals(s.tx, j.tx); assertEquals("e1", j.rec[0].epId)
+        s = Logic.delEp(s, "e1")
+        assertTrue(s.ep.isEmpty()); assertTrue(s.tx.all { it.epId == null }); assertNull(s.rec[0].epId); eq(0.0, Logic.epTotal(s))
+    }
 }

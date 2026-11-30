@@ -111,5 +111,11 @@ class ScreensShot {
     @Test fun categories() { Db.preview(avecCats(), day); paparazzi.snapshot("27_categories") { SheetFrame { CatsSheet() } } }
     @Test fun categorieEdit() { Db.preview(avecCats(), day); paparazzi.snapshot("28_categorie_edit") { SheetFrame { CatEditSheet("Animaux", DEBIT) } } }
     @Test fun ajoutAvecCats() { Db.preview(avecCats(), day); Nav.tab = "saisie"; paparazzi.snapshot("29_ajout_cats") { SheetFrame { TxFormSheet(null) } } }
+    private fun avecEp() = Logic.saveEp(Logic.saveEp(sample(), Ep("e1", "Livret A")), Ep("e2", "Vacances", "🏖️")).let { st ->
+        var x = Logic.addEpMouv(st, "e1", DEBIT, "2026-11-05", 500.0); x = Logic.addEpMouv(x, "e1", DEBIT, "2026-12-03", 150.0)
+        x = Logic.addEpMouv(x, "e2", DEBIT, "2026-12-10", 80.0); Logic.addEpMouv(x, "e1", CREDIT, "2026-12-12", 60.0) }
+    @Test fun epCredits() { Db.preview(avecEp(), day); Nav.tab = "credits"; paparazzi.snapshot("30_epargne") { Frame { CreditsScreen() } } }
+    @Test fun epDetail() { Db.preview(avecEp(), day); paparazzi.snapshot("31_ep_detail") { SheetFrame { EpDetailSheet("e1") } } }
+    @Test fun epAjout() { Db.preview(avecEp(), day); Nav.tab = "saisie"; paparazzi.snapshot("32_ep_ajout") { SheetFrame { TxFormSheet(null) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

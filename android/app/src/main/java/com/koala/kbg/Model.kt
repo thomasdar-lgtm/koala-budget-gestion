@@ -23,6 +23,7 @@ data class Tx(
     val recId: String? = null,
     val carte: Boolean? = null,           // dépense payée par carte à débit différé (null = oui)
     val pointe: Boolean? = null,          // vue sur le relevé bancaire
+    val epId: String? = null,             // versement (sortie) ou retrait (entrée) d'un compte d'épargne
 ) {
     val mois: String get() = displayMonth ?: date.take(7)
     val signe: Double get() = if (sens == CREDIT) montant else -montant
@@ -39,6 +40,7 @@ data class Rec(
     val debut: String? = null,            // premier mois actif (crédit)
     val fin: String? = null,              // dernier mois actif (crédit)
     val credId: String? = null,
+    val epId: String? = null,             // versement / retrait d'épargne chaque mois
 )
 
 data class Cred(
@@ -64,6 +66,9 @@ data class Cred(
 /** argent pioché dans un crédit renouvelable (txId = l'entrée créée dans les opérations) */
 data class Tirage(val date: String, val montant: Double, val txId: Long? = null)
 
+/** compte d'épargne (Livret A…) : son total = versements − retraits (opérations liées par epId) */
+data class Ep(val id: String, val nom: String, val ico: String = "🐷")
+
 /** catégorie ajoutée à la main : nom, sens (dépense / entrée), émoji, couleur (index dans Cats.COULEURS) */
 data class CatPerso(val nom: String, val sens: String, val ico: String, val col: Int = 0)
 
@@ -85,6 +90,7 @@ data class St(
     val lastSeen: String? = null,
     val depart: String? = null,                  // début du suivi : aucune récurrente avant ce mois
     val cats: List<CatPerso> = emptyList(),      // catégories ajoutées à la main
+    val ep: List<Ep> = emptyList(),              // comptes d'épargne
     val updatedAt: Long = 0,
 )
 
@@ -122,6 +128,7 @@ object Json {
                     recId = t.str("recId"),
                     carte = if (t.has("carte") && !t.isNull("carte")) t.optBoolean("carte") else null,
                     pointe = if (t.optBoolean("pointe", false)) true else null,
+                    epId = t.str("epId"),
                 )
             }
         }
@@ -137,7 +144,7 @@ object Json {
                     categorie = r.str("categorie") ?: "Divers",
                     jour = (r.num("jour") ?: 5.0).toInt().coerceIn(1, 31),
                     createdAt = r.num("createdAt")?.toLong(),
-                    debut = r.str("debut"), fin = r.str("fin"), credId = r.str("credId"),
+                    debut = r.str("debut"), fin = r.str("fin"), credId = r.str("credId"), epId = r.str("epId"),
                 )
             }
         }
@@ -181,6 +188,14 @@ object Json {
                 cats += CatPerso(nom, if (c.str("sens") == CREDIT) CREDIT else DEBIT, c.str("ico") ?: "•", c.num("col")?.toInt() ?: 0)
             }
         }
+        val ep = ArrayList<Ep>()
+        o.optJSONArray("epargne")?.let { a ->
+            for (i in 0 until a.length()) {
+                val e = a.optJSONObject(i) ?: continue
+                val id = e.str("id") ?: continue
+                ep += Ep(id, e.str("nom") ?: "Épargne", e.str("ico") ?: "🐷")
+            }
+        }
         val solde = o.optJSONObject("solde")?.let { s ->
             val m = s.num("montant"); val d = s.str("date")
             if (m != null && d != null) Solde(m, d) else null
@@ -188,7 +203,7 @@ object Json {
         return St(
             tx = tx, rec = rec, recDone = months(o.optJSONObject("recDone")), recSkip = months(o.optJSONObject("recSkip")),
             bud = bud, solde = solde, cred = cred, paie = paie, ovr = ovr,
-            lastSeen = o.str("lastSeen"), depart = o.str("depart"), cats = cats, updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
+            lastSeen = o.str("lastSeen"), depart = o.str("depart"), cats = cats, ep = ep, updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
         )
     }
 
@@ -203,6 +218,7 @@ object Json {
                     t.recId?.let { put("recId", it) }
                     t.carte?.let { put("carte", it) }
                     if (t.pointe == true) put("pointe", true)
+                    t.epId?.let { put("epId", it) }
                 })
             }
         })
@@ -212,7 +228,7 @@ object Json {
                     put("id", r.id); put("libelle", r.libelle); put("montant", r.montant); put("sens", r.sens)
                     put("categorie", r.categorie); put("jour", r.jour)
                     r.createdAt?.let { put("createdAt", it) }
-                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }
+                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }; r.epId?.let { put("epId", it) }
                 })
             }
         })
@@ -238,6 +254,7 @@ object Json {
         o.put("paie", JSONArray().apply {
             s.paie.forEach { p -> put(JSONObject().apply { put("ym", p.ym); p.net?.let { put("net", it) } }) }
         })
+        o.put("epargne", JSONArray().apply { s.ep.forEach { e -> put(JSONObject().put("id", e.id).put("nom", e.nom).put("ico", e.ico)) } })
         o.put("catsPerso", JSONArray().apply {
             s.cats.forEach { c -> put(JSONObject().put("nom", c.nom).put("sens", c.sens).put("ico", c.ico).put("col", c.col)) }
         })
@@ -270,6 +287,7 @@ object Cats {
     const val POKE = "Pokémon TCG"
     const val CREDITS = "Crédits & Prêts"
     const val DIVERS = "Divers"
+    const val EPARGNE = "Épargne & Remboursements"
     const val REV_AUTRES = "Revenus Autres"
     /** couleurs proposées pour les catégories ajoutées (ARGB) */
     val COULEURS = listOf(0xFF8E92B0, 0xFF7C83FD, 0xFF4ECCA3, 0xFFFF9F43, 0xFF48DBFB, 0xFFFF6B81, 0xFFFECA57, 0xFFE056FD, 0xFF2ED573, 0xFFFF7EB3)

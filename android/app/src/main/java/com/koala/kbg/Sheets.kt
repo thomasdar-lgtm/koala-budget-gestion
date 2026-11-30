@@ -94,6 +94,9 @@ private fun SheetBody(sh: Sheet) {
         Sheet.PaieLot -> PaieLotSheet()
         Sheet.CatList -> CatsSheet()
         is Sheet.CatEdit -> CatEditSheet(sh.nom, sh.sens)
+        is Sheet.EpDetail -> EpDetailSheet(sh.id)
+        is Sheet.EpEdit -> EpEditSheet(sh.id)
+        is Sheet.EpMouv -> EpMouvSheet(sh.id, sh.sens)
     }
 }
 
@@ -645,5 +648,84 @@ internal fun CatEditSheet(nomInit: String?, sensInit: String) {
         Nav.confirm("Supprimer ${c.nom} ?", if (n == 0) "Elle n'est utilisée nulle part." else "Ses $n opération(s) et récurrente(s) passeront dans « $vers ».", "Supprimer") {
             Db.edit { Logic.delCat(it, c.nom) }; Nav.open(Sheet.CatList); Nav.notify("🗑️ ${c.nom} supprimée")
         }
+    }
+}
+
+// ═══ ÉPARGNE ═══════════════════════════════════════════════
+@Composable
+internal fun EpDetailSheet(id: String) {
+    val s = Db.s
+    val e = s.ep.find { it.id == id } ?: run { Nav.close(); return }
+    val mv = Logic.epMouvs(s, id)
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(60.dp).clip(RoundedCornerShape(18.dp)).background(K.Gr.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { T(e.ico, 28.sp) }
+        Spacer(Modifier.height(8.dp)); T(e.nom, 16.sp, K.Tx2, FontWeight.SemiBold)
+        T(Logic.fmt(Logic.epSolde(s, id)), 34.sp, K.Tx, FontWeight.ExtraBold)
+        T("ce mois-ci : " + Logic.fmt(Logic.epMois(s, id, Logic.ym(Db.today))), 12.5.sp, K.Tx3)
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Btn("＋ Verser", Modifier.weight(1f)) { Nav.open(Sheet.EpMouv(id, DEBIT)) }
+        Btn("− Retirer", Modifier.weight(1f), K.Sf2, K.Tx) { Nav.open(Sheet.EpMouv(id, CREDIT)) }
+    }
+    MenuSec("Mouvements")
+    if (mv.isEmpty()) T("Aucun mouvement. Verse ici, ou coche « Vers l'épargne » en ajoutant une sortie.", 12.5.sp, K.Tx3,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), align = TextAlign.Center)
+    mv.forEachIndexed { i, t -> if (i > 0) Divider(); TxRow(s, t, pointage = false) { Nav.open(Sheet.EditTx(t.id)) } }
+    Spacer(Modifier.height(14.dp))
+    BtnGhost("Modifier le compte") { Nav.open(Sheet.EpEdit(id)) }
+}
+
+private val EP_ICO = listOf("🐷", "🏦", "💰", "🪙", "🏖️", "✈️", "🚗", "🏡", "🎁", "🎄", "👶", "🛟")
+
+@Composable
+internal fun EpEditSheet(id: String?) {
+    val e = id?.let { i -> Db.s.ep.find { it.id == i } }
+    var nom by remember { mutableStateOf(e?.nom ?: "") }
+    var ico by remember { mutableStateOf(e?.ico ?: "🐷") }
+    SheetTitle(if (e != null) "Modifier le compte" else "Nouveau compte d'épargne")
+    Field(nom, { nom = it.take(24) }, "Nom", placeholder = "ex : Livret A")
+    MenuSec("Icône")
+    EP_ICO.chunked(6).forEach { ligne ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ligne.forEach { x ->
+                val on = x == ico
+                Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (on) K.Gr.copy(alpha = 0.2f) else K.Sf2)
+                    .border(1.5.dp, if (on) K.Gr else Color.Transparent, RoundedCornerShape(12.dp)).clickable { ico = x },
+                    contentAlignment = Alignment.Center) { T(x, 22.sp) }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Btn(if (e != null) "Enregistrer" else "Créer") {
+        if (nom.isBlank()) { Nav.notify("Nom requis", true); return@Btn }
+        val nid = e?.id ?: "e${System.currentTimeMillis()}"
+        Db.edit { Logic.saveEp(it, Ep(nid, nom.trim(), ico)) }
+        Nav.open(Sheet.EpDetail(nid))
+    }
+    if (e != null) BtnDanger("Supprimer le compte") {
+        Nav.confirm("Supprimer ${e.nom} ?", "Les opérations restent dans tes comptes, sans lien avec l'épargne.", "Supprimer") {
+            Db.edit { Logic.delEp(it, e.id) }; Nav.close(); Nav.notify("🗑️ ${e.nom} supprimé")
+        }
+    }
+}
+
+/** verser (sortie du compte courant) ou retirer (entrée) */
+@Composable
+internal fun EpMouvSheet(id: String, sens: String) {
+    val e = Db.s.ep.find { it.id == id } ?: run { Nav.close(); return }
+    val dispo = Logic.epSolde(Db.s, id)
+    var mt by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(Logic.ds(Db.today)) }
+    SheetTitle(if (sens == DEBIT) "Verser sur ${e.nom}" else "Retirer de ${e.nom}",
+        if (sens == DEBIT) "Compté comme une sortie de ton compte courant." else "Disponible : ${Logic.fmt(dispo)} · revient sur ton compte courant.")
+    Field(mt, { mt = it }, "Montant (€)", number = true, big = true, placeholder = "0,00")
+    if (sens == CREDIT && dispo > 0) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) { SmallBtn("Tout (${Logic.fmt(dispo)})") { mt = numStr(dispo) } }
+    DateField("Date", date) { date = it }
+    Btn(if (sens == DEBIT) "Verser" else "Retirer") {
+        val v = num(mt)
+        if (v == null || v <= 0) { Nav.notify("Montant requis", true); return@Btn }
+        if (sens == CREDIT && v > dispo + 0.004) { Nav.notify("Plus que ce qu'il y a sur ${e.nom}", true); return@Btn }
+        Db.edit { Logic.addEpMouv(it, id, sens, date, v) }
+        Nav.open(Sheet.EpDetail(id)); Nav.notify(if (sens == DEBIT) "🐷 ${Logic.fmt(v)} versés" else "💸 ${Logic.fmt(v)} retirés")
     }
 }
