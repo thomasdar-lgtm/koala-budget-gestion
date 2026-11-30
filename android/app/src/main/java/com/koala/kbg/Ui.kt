@@ -114,6 +114,19 @@ private val ICO_MAP = mapOf(
     "📅" to R.drawable.ic_date, "🤝" to R.drawable.ic_perso, "💸" to R.drawable.ic_remb, "🍩" to R.drawable.ic_vide_dep,
     "📋" to R.drawable.ic_vide_ops, "📈" to R.drawable.ic_vide_solde, "🔍" to R.drawable.ic_recherche, "✏" to R.drawable.ic_modif,
     "🗑" to R.drawable.ic_suppr, "💾" to R.drawable.ic_save, "🔓" to R.drawable.ic_unlock,
+    // alertes et symboles
+    "⛔" to R.drawable.ic_stop, "⚠" to R.drawable.ic_warn, "✅" to R.drawable.ic_ok, "🔒" to R.drawable.ic_lock,
+    "💰" to R.drawable.ic_argent, "🎉" to R.drawable.ic_fete, "💶" to R.drawable.ic_piocher, "☰" to R.drawable.ic_menu,
+    "✕" to R.drawable.ic_fermer, "✓" to R.drawable.ic_coche, "↓" to R.drawable.ic_bas, "↑" to R.drawable.ic_haut, "◯" to R.drawable.ic_pointer,
+    // icônes au choix (catégories ajoutées, comptes d'épargne)
+    "🐶" to R.drawable.em_chien, "🐱" to R.drawable.em_chat, "🐠" to R.drawable.em_poisson, "🎁" to R.drawable.em_cadeau,
+    "✈" to R.drawable.em_avion, "🏖" to R.drawable.em_plage, "🚗" to R.drawable.em_voiture, "🔧" to R.drawable.em_outil,
+    "🏋" to R.drawable.em_sport, "⚽" to R.drawable.em_foot, "🏉" to R.drawable.em_rugby, "🎓" to R.drawable.em_etudes,
+    "📚" to R.drawable.em_livres, "💻" to R.drawable.em_ordi, "🎨" to R.drawable.em_art, "🍷" to R.drawable.em_vin,
+    "☕" to R.drawable.em_cafe, "🚬" to R.drawable.em_tabac, "💇" to R.drawable.em_coiffeur, "👶" to R.drawable.em_bebe,
+    "🌱" to R.drawable.em_jardin, "🏡" to R.drawable.em_maison, "💡" to R.drawable.em_energie, "🪙" to R.drawable.em_pieces,
+    "🛍" to R.drawable.em_shopping, "🎟" to R.drawable.em_billets, "🍔" to R.drawable.em_fastfood, "⭐" to R.drawable.em_etoile,
+    "🏦" to R.drawable.em_banque, "🎄" to R.drawable.em_noel, "🛟" to R.drawable.em_bouee,
 )
 private val ICO_RE = Regex("(" + ICO_MAP.keys.joinToString("|") { Regex.escape(it) } + ")\uFE0F?")
 
@@ -203,7 +216,7 @@ fun MonthNav(ym: String, onChange: (String) -> Unit) {
 fun CatIcon(cat: String, size: TextUnit = 16.sp) {
     val res = catRes(cat)
     if (res != null) Image(painterResource(res), null, Modifier.size((size.value * 1.45f).dp))
-    else Text(Cats.ico(cat), fontSize = size)
+    else T(Cats.ico(cat), size)
 }
 
 /** icône dessinée de la catégorie (les revenus gardent leur émoji) */
@@ -276,7 +289,7 @@ fun Pointe(t: Tx) {
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) K.Gr else Color.Transparent)
             .border(1.5.dp, if (on) K.Gr else K.Tx3, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            if (on) T("✓", 11.sp, K.Bg, FontWeight.Bold)
+            if (on) Text("✓", fontSize = 11.sp, color = K.Bg, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -297,7 +310,7 @@ fun Check(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = n
     Box(modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(if (on) K.Gr else K.Sf2)
         .border(2.dp, if (on) K.Gr else K.Bd, RoundedCornerShape(6.dp))
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        contentAlignment = Alignment.Center) { if (on) T("✓", 13.sp, K.Bg, FontWeight.Bold) }
+        contentAlignment = Alignment.Center) { if (on) Text("✓", fontSize = 13.sp, color = K.Bg, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
