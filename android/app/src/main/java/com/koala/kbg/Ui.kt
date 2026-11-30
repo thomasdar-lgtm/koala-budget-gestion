@@ -39,6 +39,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -79,8 +85,37 @@ fun Modifier.tap(onClick: () -> Unit): Modifier = this.clickable(
 fun T(
     s: String, size: TextUnit = 14.sp, color: Color = K.Tx, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier, align: TextAlign? = null, lines: Int = Int.MAX_VALUE,
-) = Text(s, modifier = modifier, fontSize = size, color = color, fontWeight = weight, textAlign = align,
-    maxLines = lines, overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip)
+) {
+    val ov = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip
+    if (!ICO_RE.containsMatchIn(s)) { Text(s, modifier = modifier, fontSize = size, color = color, fontWeight = weight, textAlign = align, maxLines = lines, overflow = ov); return }
+    // émojis de l'interface remplacés par les icônes dessinées, dans le fil du texte
+    val inline = HashMap<String, InlineTextContent>()
+    val txt = buildAnnotatedString {
+        var i = 0
+        ICO_RE.findAll(s).forEach { m ->
+            append(s.substring(i, m.range.first))
+            val res = ICO_MAP.getValue(m.groupValues[1])
+            val id = "ico$res"
+            inline[id] = InlineTextContent(Placeholder(size * 1.3f, size * 1.3f, PlaceholderVerticalAlign.TextCenter)) {
+                Image(painterResource(res), null, Modifier.fillMaxSize())
+            }
+            appendInlineContent(id, m.value)
+            i = m.range.last + 1
+        }
+        append(s.substring(i))
+    }
+    Text(txt, modifier = modifier, fontSize = size, color = color, fontWeight = weight, textAlign = align, maxLines = lines, overflow = ov, inlineContent = inline)
+}
+
+/** émoji de l'interface → icône dessinée */
+private val ICO_MAP = mapOf(
+    "🔁" to R.drawable.ic_rec, "💳" to R.drawable.ic_carte, "📎" to R.drawable.ic_just, "🐷" to R.drawable.ic_ep,
+    "📷" to R.drawable.ic_photo, "🖼" to R.drawable.ic_image, "📄" to R.drawable.ic_pdf, "🧾" to R.drawable.ic_ticket,
+    "📅" to R.drawable.ic_date, "🤝" to R.drawable.ic_perso, "💸" to R.drawable.ic_remb, "🍩" to R.drawable.ic_vide_dep,
+    "📋" to R.drawable.ic_vide_ops, "📈" to R.drawable.ic_vide_solde, "🔍" to R.drawable.ic_recherche, "✏" to R.drawable.ic_modif,
+    "🗑" to R.drawable.ic_suppr, "💾" to R.drawable.ic_save, "🔓" to R.drawable.ic_unlock,
+)
+private val ICO_RE = Regex("(" + ICO_MAP.keys.joinToString("|") { Regex.escape(it) } + ")\uFE0F?")
 
 /** petit titre en capitales */
 @Composable
@@ -177,7 +212,8 @@ fun catRes(c: String): Int? = when (c) {
     "Transport & Carburant" -> R.drawable.cat_transport; "Factures & Abonnements" -> R.drawable.cat_factures; "Santé" -> R.drawable.cat_sante
     "Loisirs & Culture" -> R.drawable.cat_loisirs; "Streaming & Numérique" -> R.drawable.cat_streaming; "Vêtements & Beauté" -> R.drawable.cat_vetements
     "Pokémon TCG" -> R.drawable.cat_pokemon; "Épargne & Remboursements" -> R.drawable.cat_epargne; "Famille & Enfants" -> R.drawable.cat_famille
-    "Crédits & Prêts" -> R.drawable.cat_credits; "Divers" -> R.drawable.cat_divers; else -> null
+    "Crédits & Prêts" -> R.drawable.cat_credits; "Divers" -> R.drawable.cat_divers
+    "Revenus Salaire" -> R.drawable.cat_salaire; "Revenus Autres" -> R.drawable.cat_rev_autres; "Remboursements reçus" -> R.drawable.cat_remb_recus; else -> null
 }
 
 /** couleur propre à chaque catégorie */

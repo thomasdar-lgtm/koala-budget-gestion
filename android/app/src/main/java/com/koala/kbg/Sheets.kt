@@ -185,7 +185,7 @@ internal fun SoldeSheet() {
             }
         }
     }
-    Btn("✅ Enregistrer") {
+    Btn("💾 Enregistrer") {
         val v = num(amt)
         if (v == null || date.length != 10) { Nav.notify("Montant et date requis", true); return@Btn }
         Db.edit { it.copy(solde = Solde(Logic.r2(v), date)) }
@@ -208,7 +208,7 @@ internal fun BudgetsSheet() {
             Field(st.value, { st.value = it }, "€", Modifier.width(110.dp), number = true)
         }
     }
-    Btn("✅ Enregistrer") {
+    Btn("💾 Enregistrer") {
         val b = LinkedHashMap<String, Double>()
         Cats.DEP.forEach { c -> num(vals.getValue(c).value)?.let { if (it > 0) b[c] = Logic.r2(it) } }
         Db.edit { it.copy(bud = b) }
@@ -343,7 +343,7 @@ internal fun CreditEditSheet(id: String?) {
                 12.5.sp, K.Tx, align = TextAlign.Center)
         }
     }
-    Btn(if (c != null) "✅ Enregistrer" else "✅ Ajouter") {
+    Btn(if (c != null) "💾 Enregistrer" else "💾 Ajouter") {
         val (cr, err) = form()
         if (cr == null) { Nav.notify(err ?: "Erreur", true); return@Btn }
         val p = Logic.crPlan(cr); if (p.err != null) { Nav.notify(p.err, true); return@Btn }

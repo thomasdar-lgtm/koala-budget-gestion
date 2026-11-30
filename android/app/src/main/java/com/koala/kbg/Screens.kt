@@ -243,7 +243,7 @@ fun CreditsScreen() {
                 if (t.fin.isNotEmpty()) Chip("Libre en", Logic.fmtM(t.fin))
             }
         }
-        if (s.cred.isEmpty()) Card { Empty("🏛️", "Aucun crédit") }
+        if (s.cred.isEmpty()) Card { Empty("", "Aucun crédit", R.drawable.cat_credits) }
         s.cred.map { it to Logic.crEtat(it, today) }
             .sortedWith(compareBy<Pair<Cred, Logic.Etat>> { if (it.second.nRest > 0 || it.first.renouv || it.second.cap > 0.004) 0 else 1 }.thenBy { it.second.fin })
             .forEach { (c, e) ->

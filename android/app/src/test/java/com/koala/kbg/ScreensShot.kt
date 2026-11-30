@@ -135,5 +135,6 @@ class ScreensShot {
     @Test fun epAjout() { Db.preview(avecEp(), day); Nav.tab = "saisie"; paparazzi.snapshot("32_ep_ajout") { SheetFrame { TxFormSheet(null) } } }
     @Test fun justif() { Db.preview(sample().let { it.copy(tx = it.tx.map { t -> if (t.id == 4L) t.copy(just = "4_1.jpg") else t }) }, day)
         paparazzi.snapshot("34_justificatif") { SheetFrame { TxFormSheet(4) } } }
+    @Test fun ajoutEntree() { Db.preview(avecEp(), day); paparazzi.snapshot("35_ajout_entree") { SheetFrame { TxFormSheet(null, CREDIT) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }
