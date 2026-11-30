@@ -302,4 +302,23 @@ class LogicTest {
         assertEquals(listOf("Loyer"), p.map { it.r.libelle }); assertEquals("2026-12-01", p[0].date)
         assertEquals(listOf("Box", "Loyer"), Logic.prochains(s.copy(recDone = emptyMap()), LocalDate.of(2026, 11, 28)).map { it.r.libelle })
     }
+
+    @Test fun categoriesPerso() {
+        var s = St(tx = listOf(Tx(1, "2026-11-10", "Croquettes", 30.0, "Divers", DEBIT)))
+        assertEquals("Cette catégorie existe déjà", Logic.catNomInvalide(s, "Divers"))
+        s = Logic.saveCat(s, CatPerso(" Animaux ", DEBIT, "🐶", 2))
+        assertEquals("Cette catégorie existe déjà", Logic.catNomInvalide(s, "animaux"))
+        assertNull(Logic.catNomInvalide(s, "Animaux", ancien = "Animaux"))
+        val j = Json.parse(Json.write(s)); Cats.perso = j.cats
+        assertEquals(listOf(CatPerso("Animaux", DEBIT, "🐶", 2)), j.cats)
+        assertTrue("Animaux" in Cats.DEP); assertFalse("Animaux" in Cats.REV); assertEquals("🐶", Cats.ico("Animaux"))
+        s = s.copy(tx = s.tx + Tx(2, "2026-11-12", "Véto", 60.0, "Animaux", DEBIT), bud = mapOf("Animaux" to 80.0),
+            rec = listOf(Rec("r1", "Assurance chien", 12.0, DEBIT, "Animaux", 5)))
+        s = Logic.saveCat(s, CatPerso("Chiens", DEBIT, "🐕", 2), ancien = "Animaux")
+        assertEquals("Chiens", s.tx[1].categorie); assertEquals("Chiens", s.rec[0].categorie); eq(80.0, s.bud["Chiens"]!!)
+        assertEquals(2, Logic.catUsage(s, "Chiens"))
+        s = Logic.delCat(s, "Chiens")
+        assertTrue(s.cats.isEmpty()); assertEquals("Divers", s.tx[1].categorie); assertEquals("Divers", s.rec[0].categorie); assertNull(s.bud["Chiens"])
+        Cats.perso = emptyList()
+    }
 }

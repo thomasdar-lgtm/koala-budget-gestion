@@ -187,7 +187,7 @@ fun catCol(c: String): Color = when (c) {
     "Loisirs & Culture" -> Color(0xFFFECA57); "Streaming & Numérique" -> Color(0xFFE056FD); "Vêtements & Beauté" -> Color(0xFFFF7EB3)
     "Pokémon TCG" -> Color(0xFF2E86FF); "Épargne & Remboursements" -> Color(0xFF1DD1A1); "Famille & Enfants" -> Color(0xFFF8A5C2)
     "Crédits & Prêts" -> Color(0xFFFF8C61); "Revenus Salaire" -> Color(0xFF2ED573); "Revenus Autres" -> Color(0xFF7BED9F)
-    "Remboursements reçus" -> Color(0xFF70A1FF); else -> Color(0xFF8E92B0)
+    "Remboursements reçus" -> Color(0xFF70A1FF); else -> Color(Cats.perso(c)?.col?.let { Cats.COULEURS.getOrNull(it) } ?: 0xFF8E92B0)
 }
 
 @Composable

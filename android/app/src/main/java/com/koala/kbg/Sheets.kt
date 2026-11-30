@@ -1,6 +1,10 @@
 package com.koala.kbg
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -88,6 +92,8 @@ private fun SheetBody(sh: Sheet) {
         is Sheet.Remb -> RembSheet(sh.credId)
         is Sheet.PaieEdit -> PaieEditSheet(sh.ym)
         Sheet.PaieLot -> PaieLotSheet()
+        Sheet.CatList -> CatsSheet()
+        is Sheet.CatEdit -> CatEditSheet(sh.nom, sh.sens)
     }
 }
 
@@ -104,6 +110,7 @@ internal fun MenuSheet() {
     MenuGroup {
         MenuRow("Pointer avec la banque") { Nav.open(Sheet.Solde) }
         MenuRow("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
+        MenuRow("Catégories", Db.s.cats.size.let { if (it == 0) "" else "+$it" }) { Nav.open(Sheet.CatList) }
         MenuRow("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "" else "$it" }) { Nav.close(); Nav.page = "paie" }
     }
     MenuSec("Données")
@@ -551,5 +558,92 @@ internal fun RembSheet(credId: String) {
         if (v > reste + 0.004) { Nav.notify("Plus que ce qui reste à rendre", true); return@Btn }
         Db.edit { Logic.addRemb(it, c.id, date, v) }
         Nav.open(Sheet.CreditDetail(c.id)); Nav.notify(if (v >= reste - 0.004) "🎉 ${c.nom} est remboursé(e)" else "💸 ${Logic.fmt(v)} rendus à ${c.nom}")
+    }
+}
+
+// ═══ CATÉGORIES ════════════════════════════════════════════
+@Composable
+internal fun CatsSheet() {
+    val s = Db.s
+    SheetTitle("Catégories", "Ajoute tes propres catégories. Celles de base ne se modifient pas.")
+    listOf(DEBIT to "Dépenses", CREDIT to "Entrées").forEach { (sens, titre) ->
+        MenuSec(titre)
+        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2)) {
+            val mes = s.cats.filter { it.sens == sens }
+            mes.forEach { c ->
+                Row(Modifier.fillMaxWidth().clickable { Nav.open(Sheet.CatEdit(c.nom)) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconBox(c.nom, sens, 34.dp); Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        T(c.nom, 14.sp, K.Tx, FontWeight.SemiBold, lines = 1)
+                        val n = Logic.catUsage(s, c.nom)
+                        T(if (n == 0) "aucune opération" else "$n opération${if (n > 1) "s" else ""}", 11.5.sp, K.Tx3)
+                    }
+                    T("  ›", 15.sp, K.Tx3)
+                }
+            }
+            Row(Modifier.fillMaxWidth().clickable { Nav.open(Sheet.CatEdit(null, sens)) }.padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                T("＋  Ajouter une catégorie", 14.sp, K.Ac, FontWeight.SemiBold)
+            }
+        }
+        T("De base : " + (if (sens == CREDIT) Cats.BASE_REV else Cats.BASE_DEP).joinToString(", ") { Cats.court(it) }, 11.sp, K.Tx3,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+    }
+}
+
+private val EMOJIS = listOf("🐶", "🐱", "🐠", "🎁", "✈️", "🏖️", "🚗", "🔧", "🏋️", "⚽", "🏉", "🎓", "📚", "💻", "🎨", "🍷",
+    "☕", "🚬", "💇", "👶", "🌱", "🏡", "💡", "🎉", "💰", "📈", "🪙", "🧾", "🛍️", "🎟️", "🍔", "⭐")
+
+@Composable
+internal fun CatEditSheet(nomInit: String?, sensInit: String) {
+    val c = nomInit?.let { n -> Db.s.cats.find { it.nom == n } }
+    if (nomInit != null && c == null) { Nav.open(Sheet.CatList); return }
+    var nom by remember { mutableStateOf(c?.nom ?: "") }
+    var ico by remember { mutableStateOf(c?.ico ?: "🎁") }
+    var col by remember { mutableStateOf(c?.col ?: 1) }
+    var autre by remember { mutableStateOf(c?.ico?.takeIf { it !in EMOJIS } ?: "") }
+    val sens = c?.sens ?: sensInit
+    SheetTitle(if (c != null) "Modifier la catégorie" else if (sens == CREDIT) "Nouvelle catégorie d'entrée" else "Nouvelle catégorie de dépense")
+    val coul = Color(Cats.COULEURS[col])
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(coul.copy(alpha = 0.18f))
+                .border(1.5.dp, coul.copy(alpha = 0.5f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { T(ico, 30.sp) }
+            Spacer(Modifier.height(6.dp)); T(nom.trim().ifEmpty { "Nom" }, 13.sp, if (nom.isBlank()) K.Tx3 else K.Tx, FontWeight.SemiBold, lines = 1)
+        }
+    }
+    Field(nom, { nom = it.take(24) }, "Nom", placeholder = "ex : Animaux")
+    MenuSec("Icône")
+    EMOJIS.chunked(8).forEach { ligne ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ligne.forEach { e ->
+                val on = e == ico
+                Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(if (on) coul.copy(alpha = 0.25f) else K.Sf2)
+                    .border(1.5.dp, if (on) coul else Color.Transparent, RoundedCornerShape(10.dp)).clickable { ico = e; autre = "" },
+                    contentAlignment = Alignment.Center) { T(e, 18.sp) }
+            }
+        }
+    }
+    Field(autre, { v -> autre = v.take(8); v.trim().takeIf { it.isNotEmpty() }?.let { ico = it.take(8) } }, "Ou un autre émoji", placeholder = "tape un émoji du clavier")
+    MenuSec("Couleur")
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Cats.COULEURS.forEachIndexed { i, v ->
+            val on = i == col
+            Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(Color(v))
+                .border(2.5.dp, if (on) Color.White else Color.Transparent, CircleShape).clickable { col = i })
+        }
+    }
+    Btn(if (c != null) "Enregistrer" else "Ajouter") {
+        Logic.catNomInvalide(Db.s, nom, c?.nom)?.let { Nav.notify(it, true); return@Btn }
+        Db.edit { Logic.saveCat(it, CatPerso(nom, sens, ico, col), c?.nom) }
+        Nav.open(Sheet.CatList); Nav.notify(if (c != null) "✅ Catégorie modifiée" else "✅ ${nom.trim()} ajoutée")
+    }
+    if (c != null) BtnDanger("Supprimer") {
+        val n = Logic.catUsage(Db.s, c.nom)
+        val vers = Cats.court(if (c.sens == CREDIT) Cats.REV_AUTRES else Cats.DIVERS)
+        Nav.confirm("Supprimer ${c.nom} ?", if (n == 0) "Elle n'est utilisée nulle part." else "Ses $n opération(s) et récurrente(s) passeront dans « $vers ».", "Supprimer") {
+            Db.edit { Logic.delCat(it, c.nom) }; Nav.open(Sheet.CatList); Nav.notify("🗑️ ${c.nom} supprimée")
+        }
     }
 }

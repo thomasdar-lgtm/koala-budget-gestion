@@ -64,6 +64,9 @@ data class Cred(
 /** argent pioché dans un crédit renouvelable (txId = l'entrée créée dans les opérations) */
 data class Tirage(val date: String, val montant: Double, val txId: Long? = null)
 
+/** catégorie ajoutée à la main : nom, sens (dépense / entrée), émoji, couleur (index dans Cats.COULEURS) */
+data class CatPerso(val nom: String, val sens: String, val ico: String, val col: Int = 0)
+
 data class Solde(val montant: Double, val date: String)
 
 /** bulletin de paie : le PDF est rangé à part (paie/AAAA-MM.pdf), ici le mois et le net à payer */
@@ -81,6 +84,7 @@ data class St(
     val ovr: Map<String, String> = emptyMap(),   // ancienne surcharge de catégorie (version web)
     val lastSeen: String? = null,
     val depart: String? = null,                  // début du suivi : aucune récurrente avant ce mois
+    val cats: List<CatPerso> = emptyList(),      // catégories ajoutées à la main
     val updatedAt: Long = 0,
 )
 
@@ -168,6 +172,15 @@ object Json {
                 paie += Paie(ym, p.num("net"))
             }
         }
+        val cats = ArrayList<CatPerso>()
+        o.optJSONArray("catsPerso")?.let { a ->
+            for (i in 0 until a.length()) {
+                val c = a.optJSONObject(i) ?: continue
+                val nom = c.str("nom")?.trim() ?: continue
+                if (nom.isEmpty() || cats.any { it.nom == nom }) continue
+                cats += CatPerso(nom, if (c.str("sens") == CREDIT) CREDIT else DEBIT, c.str("ico") ?: "•", c.num("col")?.toInt() ?: 0)
+            }
+        }
         val solde = o.optJSONObject("solde")?.let { s ->
             val m = s.num("montant"); val d = s.str("date")
             if (m != null && d != null) Solde(m, d) else null
@@ -175,7 +188,7 @@ object Json {
         return St(
             tx = tx, rec = rec, recDone = months(o.optJSONObject("recDone")), recSkip = months(o.optJSONObject("recSkip")),
             bud = bud, solde = solde, cred = cred, paie = paie, ovr = ovr,
-            lastSeen = o.str("lastSeen"), depart = o.str("depart"), updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
+            lastSeen = o.str("lastSeen"), depart = o.str("depart"), cats = cats, updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
         )
     }
 
@@ -225,6 +238,9 @@ object Json {
         o.put("paie", JSONArray().apply {
             s.paie.forEach { p -> put(JSONObject().apply { put("ym", p.ym); p.net?.let { put("net", it) } }) }
         })
+        o.put("catsPerso", JSONArray().apply {
+            s.cats.forEach { c -> put(JSONObject().put("nom", c.nom).put("sens", c.sens).put("ico", c.ico).put("col", c.col)) }
+        })
         fun months(m: Map<String, List<String>>) = JSONObject().apply { m.forEach { (k, v) -> put(k, JSONArray(v)) } }
         o.put("recDone", months(s.recDone))
         o.put("recSkip", months(s.recSkip))
@@ -240,15 +256,23 @@ object Json {
 }
 
 object Cats {
-    val DEP = listOf(
+    val BASE_DEP = listOf(
         "Logement & Charges", "Alimentation", "Restaurants & Sorties", "Transport & Carburant",
         "Factures & Abonnements", "Santé", "Loisirs & Culture", "Streaming & Numérique", "Vêtements & Beauté",
         "Pokémon TCG", "Épargne & Remboursements", "Famille & Enfants", "Crédits & Prêts", "Divers",
     )
-    val REV = listOf("Revenus Salaire", "Revenus Autres", "Remboursements reçus")
-    val ALL = DEP + REV
+    val BASE_REV = listOf("Revenus Salaire", "Revenus Autres", "Remboursements reçus")
+    /** catégories ajoutées à la main (tenu à jour par Db à chaque changement des données) */
+    @Volatile var perso: List<CatPerso> = emptyList()
+    val DEP: List<String> get() = BASE_DEP + perso.filter { it.sens == DEBIT }.map { it.nom }
+    val REV: List<String> get() = BASE_REV + perso.filter { it.sens == CREDIT }.map { it.nom }
+    val ALL: List<String> get() = DEP + REV
     const val POKE = "Pokémon TCG"
     const val CREDITS = "Crédits & Prêts"
+    const val DIVERS = "Divers"
+    const val REV_AUTRES = "Revenus Autres"
+    /** couleurs proposées pour les catégories ajoutées (ARGB) */
+    val COULEURS = listOf(0xFF8E92B0, 0xFF7C83FD, 0xFF4ECCA3, 0xFFFF9F43, 0xFF48DBFB, 0xFFFF6B81, 0xFFFECA57, 0xFFE056FD, 0xFF2ED573, 0xFFFF7EB3)
     private val ICO = mapOf(
         "Logement & Charges" to "🏠", "Alimentation" to "🛒", "Restaurants & Sorties" to "🍽️",
         "Transport & Carburant" to "⛽", "Factures & Abonnements" to "📱", "Santé" to "💊",
@@ -256,7 +280,9 @@ object Cats {
         "Épargne & Remboursements" to "🏦", "Famille & Enfants" to "👨‍👩‍👧", "Crédits & Prêts" to "🏛️",
         "Divers" to "📦", "Revenus Salaire" to "💼", "Revenus Autres" to "↙️", "Remboursements reçus" to "↩️",
     )
-    fun ico(c: String): String = ICO[c] ?: "•"
+    fun perso(c: String): CatPerso? = perso.find { it.nom == c }
+    fun estPerso(c: String) = c !in BASE_DEP && c !in BASE_REV && perso(c) != null
+    fun ico(c: String): String = ICO[c] ?: perso(c)?.ico ?: "•"
     private val COURT = mapOf(
         "Logement & Charges" to "Logement", "Alimentation" to "Courses", "Restaurants & Sorties" to "Restos",
         "Transport & Carburant" to "Transport", "Factures & Abonnements" to "Factures", "Loisirs & Culture" to "Loisirs",

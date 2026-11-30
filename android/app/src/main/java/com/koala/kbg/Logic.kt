@@ -559,4 +559,38 @@ object Logic {
         s.tx.filter { it.mois == ym && it.sens == DEBIT }.forEach { val c = cat(s, it); m[c] = (m[c] ?: 0.0) + it.montant }
         return m.entries.sortedByDescending { it.value }.take(10).map { it.key to it.value }
     }
+
+    // ── catégories ajoutées à la main ──
+    /** erreur à afficher, ou null si le nom est utilisable */
+    fun catNomInvalide(s: St, nom: String, ancien: String? = null): String? {
+        val n = nom.trim()
+        if (n.isEmpty()) return "Nom requis"
+        if (n.length > 24) return "Nom trop long (24 caractères max)"
+        if (n != ancien && (n in Cats.BASE_DEP || n in Cats.BASE_REV || s.cats.any { it.nom.equals(n, true) && it.nom != ancien })) return "Cette catégorie existe déjà"
+        return null
+    }
+
+    /** ajoute ou modifie ; un changement de nom suit dans les opérations, récurrentes et budgets */
+    fun saveCat(s: St, c: CatPerso, ancien: String? = null): St {
+        val n = c.copy(nom = c.nom.trim(), ico = c.ico.trim().ifEmpty { "•" })
+        if (ancien == null) return s.copy(cats = s.cats + n)
+        val st = if (ancien != n.nom) renommer(s, ancien, n.nom) else s
+        return st.copy(cats = st.cats.map { if (it.nom == ancien) n else it })
+    }
+
+    /** supprime : ses opérations et récurrentes passent dans Divers (ou Revenus Autres), son budget disparaît */
+    fun delCat(s: St, nom: String): St {
+        val c = s.cats.find { it.nom == nom } ?: return s
+        val st = renommer(s, nom, if (c.sens == CREDIT) Cats.REV_AUTRES else Cats.DIVERS)
+        return st.copy(cats = st.cats.filter { it.nom != nom }, bud = s.bud - nom)
+    }
+
+    fun catUsage(s: St, nom: String): Int = s.tx.count { cat(s, it) == nom } + s.rec.count { it.categorie == nom }
+
+    private fun renommer(s: St, de: String, vers: String): St = s.copy(
+        tx = s.tx.map { if (it.categorie == de) it.copy(categorie = vers) else it },
+        rec = s.rec.map { if (it.categorie == de) it.copy(categorie = vers) else it },
+        ovr = s.ovr.mapValues { (_, v) -> if (v == de) vers else v },
+        bud = LinkedHashMap<String, Double>().apply { s.bud.forEach { (k, v) -> put(if (k == de) vers else k, v) } },
+    )
 }

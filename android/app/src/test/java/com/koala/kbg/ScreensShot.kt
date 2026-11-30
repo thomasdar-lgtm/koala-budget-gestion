@@ -106,5 +106,10 @@ class ScreensShot {
     @Test fun recMois() = shot("24_rec_mois") { SheetFrame { RecMonthSheet("r3", "2026-12") } }
     @Test fun persoDetail() = shot("25_perso") { SheetFrame { CreditDetailSheet("p1") } }
     @Test fun persoNouveau() = shot("26_remb") { SheetFrame { RembSheet("p1") } }
+    private fun avecCats() = Logic.saveCat(Logic.saveCat(sample(), CatPerso("Animaux", DEBIT, "🐶", 2)), CatPerso("Vinted", CREDIT, "🛍️", 8))
+        .let { it.copy(tx = it.tx + Tx(901, "2026-12-08", "Croquettes", 42.9, "Animaux", DEBIT)) }
+    @Test fun categories() { Db.preview(avecCats(), day); paparazzi.snapshot("27_categories") { SheetFrame { CatsSheet() } } }
+    @Test fun categorieEdit() { Db.preview(avecCats(), day); paparazzi.snapshot("28_categorie_edit") { SheetFrame { CatEditSheet("Animaux", DEBIT) } } }
+    @Test fun ajoutAvecCats() { Db.preview(avecCats(), day); Nav.tab = "saisie"; paparazzi.snapshot("29_ajout_cats") { SheetFrame { TxFormSheet(null) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

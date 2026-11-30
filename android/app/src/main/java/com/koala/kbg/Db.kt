@@ -18,8 +18,10 @@ object Db {
     private lateinit var app: Context
     private val io = Executors.newSingleThreadExecutor()
 
-    var s by mutableStateOf(St())
-        private set
+    private var etat by mutableStateOf(St())
+    var s: St
+        get() = etat
+        private set(v) { Cats.perso = v.cats; etat = v }
     var today by mutableStateOf(LocalDate.now())
         private set
 
