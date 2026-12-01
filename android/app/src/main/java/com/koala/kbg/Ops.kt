@@ -173,7 +173,9 @@ private fun AVenirRow(s: St, r: Rec, ym: String) {
         IconBox(r.categorie, r.sens)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             T(r.libelle, 14.5.sp, K.Tx, FontWeight.SemiBold, lines = 1)
-            T("Le ${r.jour} · " + Cats.court(r.categorie) + (if (r.freq > 1) " · " + Logic.freqTxt(r.freq) else ""), 11.5.sp, K.Tx2, lines = 1)
+            val passe = Logic.dayOf(ym, r.jour) < Logic.ds(Db.today)
+            if (passe) T("Le ${r.jour} · à cocher", 11.5.sp, K.Ye, FontWeight.SemiBold, lines = 1)
+            else T("Le ${r.jour} · " + Cats.court(r.categorie) + (if (r.freq > 1) " · " + Logic.freqTxt(r.freq) else ""), 11.5.sp, K.Tx2, lines = 1)
         }
         T((if (r.sens == CREDIT) "+" else "-") + Logic.fmt(Logic.recAmt(s, r, ym)), 15.sp, K.Tx3, FontWeight.ExtraBold,
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { Nav.open(Sheet.RecMonth(r.id, ym)) }.padding(4.dp))

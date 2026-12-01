@@ -144,5 +144,9 @@ class ScreensShot {
     @Test fun noteDup() { Db.preview(avecPlus(), day); paparazzi.snapshot("38_note_dupliquer") { SheetFrame { TxFormSheet(4) } } }
     @Test fun recFreq() { Db.preview(avecPlus(), day); paparazzi.snapshot("39_rec_freq") { SheetFrame { RecEditSheet("ra") } } }
     @Test fun menu2() { Db.preview(avecPlus(), day); paparazzi.snapshot("40_menu") { SheetFrame { MenuSheet() } } }
+    @Test fun aCocher() {
+        val st = sample().let { x -> x.rec.first { it.sens == DEBIT && it.credId == null && it.jour < 18 }.let { r -> Logic.toggleRecUser(x, r.id, "2026-12") } }
+        Db.preview(st, day); Nav.tab = "home"; paparazzi.snapshot("41_a_cocher") { Frame { HomeScreen() } }
+    }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

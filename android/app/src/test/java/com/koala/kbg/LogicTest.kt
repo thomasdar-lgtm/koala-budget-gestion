@@ -298,9 +298,11 @@ class LogicTest {
             Rec("r3", "Salaire", 1800.0, CREDIT, "Revenus Salaire", 2, createdAt = 1),
             Rec("r4", "EDF", 74.0, DEBIT, "Factures & Abonnements", 15, createdAt = 1),
         ), recDone = mapOf("2026-11" to listOf("r2")), depart = "2026-11")
-        val p = Logic.prochains(s, LocalDate.of(2026, 11, 28))
+        val tout = Logic.prochains(s, LocalDate.of(2026, 11, 28))
+        assertEquals(listOf("Loyer", "EDF"), tout.filter { it.retard }.map { it.r.libelle })   // passés mais pas cochés
+        val p = tout.filter { !it.retard }
         assertEquals(listOf("Loyer"), p.map { it.r.libelle }); assertEquals("2026-12-01", p[0].date)
-        assertEquals(listOf("Box", "Loyer"), Logic.prochains(s.copy(recDone = emptyMap()), LocalDate.of(2026, 11, 28)).map { it.r.libelle })
+        assertEquals(listOf("Box", "Loyer"), Logic.prochains(s.copy(recDone = emptyMap()), LocalDate.of(2026, 11, 28)).filter { !it.retard }.map { it.r.libelle })
     }
 
     @Test fun categoriesPerso() {
@@ -381,5 +383,21 @@ class LogicTest {
         val c = Logic.csv(s, listOf("2026-11"))
         assertTrue(c.startsWith("﻿Date;")); assertTrue(c.contains("03/11/2026;\"Café; croissant\";Restaurants & Sorties;Dépense;-4,50"))
         assertTrue(c.contains(";Résultat;;;2395,50")); assertFalse(c.contains("28/10/2026"))
+    }
+
+    @Test fun recurrentesManuelles() {
+        var s = St(solde = Solde(1000.0, "2026-11-30"), rec = listOf(Rec("r1", "Loyer", 600.0, DEBIT, "Logement & Charges", 1, createdAt = 1),
+            Rec("r2", "Netflix", 13.49, DEBIT, "Streaming & Numérique", 19, createdAt = 1), Rec("r3", "Salaire", 2400.0, CREDIT, "Revenus Salaire", 28, createdAt = 1)))
+        val today = java.time.LocalDate.of(2026, 12, 5)
+        s = Logic.nouveauJour(s, today)
+        assertTrue(s.tx.isEmpty()); assertEquals("2026-12-05", s.lastSeen)
+        var so = Logic.calcSoldes(s, "2026-12", today)
+        eq(1000.0, so.reel); eq(1000.0 - 600 - 13.49 + 2400, so.prev)      // le loyer pas coché compte dans la fin de mois
+        val p = Logic.prochains(s, today)
+        assertTrue(p[0].retard); assertEquals("r1", p[0].r.id); assertEquals("2026-12-01", p[0].date)
+        s = Logic.toggleRecUser(s, "r1", "2026-12")
+        so = Logic.calcSoldes(s, "2026-12", today)
+        eq(400.0, so.reel); eq(1000.0 - 600 - 13.49 + 2400, so.prev)         // coché : le solde réel bouge, la fin de mois ne change pas
+        assertTrue(Logic.prochains(s, today).none { it.retard })
     }
 }

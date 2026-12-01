@@ -85,7 +85,8 @@ fun HomeScreen() {
                     IconBox(p.r.categorie, p.r.sens, 36.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         T(p.r.libelle, 14.sp, K.Tx, FontWeight.SemiBold, lines = 1)
-                        T(when (p.date) { Logic.ds(today) -> "Aujourd'hui"; Logic.ds(today.plusDays(1)) -> "Demain"
+                        if (p.retard) T("À cocher · prévu " + jourCourt(p.date), 11.5.sp, K.Ye, FontWeight.SemiBold)
+                        else T(when (p.date) { Logic.ds(today) -> "Aujourd'hui"; Logic.ds(today.plusDays(1)) -> "Demain"
                             else -> jourCourt(p.date) }, 11.5.sp, K.Tx2)
                     }
                     T("-" + Logic.fmt(p.montant), 14.sp, K.Tx, FontWeight.Bold)

@@ -45,7 +45,7 @@ object Db {
     /** à l'ouverture et au retour dans l'appli : nouveau jour, récurrentes passées cochées, copie du jour */
     fun tick() {
         today = LocalDate.now()
-        s = Logic.autoCheckRec(s, today)
+        s = Logic.nouveauJour(s, today)   // les récurrentes se cochent à la main
         persist()
     }
 

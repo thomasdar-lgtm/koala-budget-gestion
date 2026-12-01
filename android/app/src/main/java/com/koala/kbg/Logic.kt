@@ -130,6 +130,10 @@ object Logic {
         r.createdAt ?: if (Regex("^r\\d{12,}$").matches(r.id)) r.id.drop(1).toLongOrNull() ?: 0 else 0
 
     /** coche toute seule les récurrentes dont le jour est passé, et rattrape la fin du mois précédent */
+    /** ouverture du jour : rien n'est coché automatiquement, le solde affiché reste le vrai */
+    fun nouveauJour(s: St, today: LocalDate): St = ds(today).let { t -> if (s.lastSeen != t) s.copy(lastSeen = t) else s }
+
+    /** (ancien fonctionnement, plus utilisé par l'appli) coche les récurrentes dont le jour est passé */
     fun autoCheckRec(s0: St, today: LocalDate): St {
         var s = s0
         val ym = ym(today); val day = today.dayOfMonth
@@ -517,10 +521,18 @@ object Logic {
     fun paieMoisDefaut(today: LocalDate): String = if (today.dayOfMonth >= 20) ym(today) else prevM(ym(today))
 
     /** prélèvements récurrents des n prochains jours (mois suivant compris), pas encore passés */
-    data class Prochain(val r: Rec, val date: String, val montant: Double)
-    fun prochains(s: St, today: LocalDate, n: Int = 7): List<Prochain> = (0 until n).flatMap { k ->
-        val d = today.plusDays(k.toLong()); val ym = ym(d); val dd = ds(d)
-        recsOf(s, ym).filter { it.sens == DEBIT && it.id !in done(s, ym) && dayOf(ym, it.jour) == dd }.map { Prochain(it, dd, recAmt(s, it, ym)) }
+    data class Prochain(val r: Rec, val date: String, val montant: Double) { var retard = false }
+    /** d'abord les prélèvements dont la date est passée mais pas encore cochés (ce mois et le précédent), puis ceux des n prochains jours */
+    fun prochains(s: St, today: LocalDate, n: Int = 7): List<Prochain> {
+        val td = ds(today); val ym = ym(today)
+        val retard = listOf(prevM(ym), ym).flatMap { m ->
+            recsOf(s, m).filter { it.sens == DEBIT && it.id !in done(s, m) && it.id !in skipped(s, m) && dayOf(m, it.jour) < td }
+                .map { Prochain(it, dayOf(m, it.jour), recAmt(s, it, m)).apply { retard = true } }
+        }.filter { (s.depart == null || it.date.take(7) >= s.depart) && (s.solde == null || it.date > s.solde.date) }.sortedBy { it.date }
+        return retard + (0 until n).flatMap { k ->
+            val d = today.plusDays(k.toLong()); val m = ym(d); val dd = ds(d)
+            recsOf(s, m).filter { it.sens == DEBIT && it.id !in done(s, m) && dayOf(m, it.jour) == dd }.map { Prochain(it, dd, recAmt(s, it, m)) }
+        }
     }
 
     // ── pointage ────────────────────────────────────────────
