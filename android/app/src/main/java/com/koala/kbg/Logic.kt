@@ -130,6 +130,16 @@ object Logic {
         r.createdAt ?: if (Regex("^r\\d{12,}$").matches(r.id)) r.id.drop(1).toLongOrNull() ?: 0 else 0
 
     /** coche toute seule les récurrentes dont le jour est passé, et rattrape la fin du mois précédent */
+    /** décoche les récurrentes du mois qui ne sont pas pointées (rattrapage du cochage automatique) */
+    fun decocherMois(s0: St, ym: String): St {
+        var s = s0
+        done(s, ym).toList().forEach { rid ->
+            val r = s.rec.find { it.id == rid } ?: return@forEach
+            if (recTxOf(s, r, ym)?.pointe != true) s = toggleRec(s, rid, ym)
+        }
+        return s
+    }
+
     /** ouverture du jour : rien n'est coché automatiquement, le solde affiché reste le vrai */
     fun nouveauJour(s: St, today: LocalDate): St = ds(today).let { t -> if (s.lastSeen != t) s.copy(lastSeen = t) else s }
 

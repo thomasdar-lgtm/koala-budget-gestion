@@ -402,4 +402,13 @@ class LogicTest {
         s = Logic.toggleRecUser(s, "r1", "2026-12")                          // décoché : de nouveau « à cocher »
         assertTrue(Logic.prochains(s, today).any { it.retard && it.r.id == "r1" })
     }
+
+    @Test fun decocherLeMois() {
+        var s = St(rec = listOf(Rec("r1", "Loyer", 600.0, DEBIT, "Logement & Charges", 1), Rec("r2", "Box", 30.0, DEBIT, "Factures & Abonnements", 1)))
+        s = Logic.toggleRec(s, "r1", "2026-12"); s = Logic.toggleRec(s, "r2", "2026-12"); s = Logic.toggleRec(s, "r1", "2026-11")
+        s = Logic.togglePointe(s, s.tx.first { it.recId == "r2" && it.mois == "2026-12" }.id)
+        s = Logic.decocherMois(s, "2026-12")
+        assertEquals(listOf("r2"), Logic.done(s, "2026-12")); assertEquals(listOf("r1"), Logic.done(s, "2026-11"))
+        assertEquals(2, s.tx.size)
+    }
 }

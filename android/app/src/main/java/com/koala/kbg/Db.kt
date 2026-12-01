@@ -31,6 +31,13 @@ object Db {
         store = Store(File(app.filesDir, "v2"))
         s = runCatching { Json.parse(store.load()) }.getOrNull() ?: St()
         tick()
+        // 2.41 : une seule fois, on défait le cochage automatique fait par les anciennes versions ce mois-ci
+        if (pref("decoche_241") == null) {
+            val ym = Logic.ym(today)
+            val n = Logic.done(s, ym).size
+            if (n > 0) { edit { Logic.decocherMois(it, ym) }; Nav.notify("Récurrentes du mois décochées : coche celles déjà passées sur ton compte") }
+            setPref("decoche_241", "1")
+        }
         val garde = s.tx.mapNotNull { it.just }.toSet()
         io.execute { runCatching { menageJust(garde) } }
     }
