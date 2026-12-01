@@ -526,7 +526,7 @@ object Logic {
     fun prochains(s: St, today: LocalDate, n: Int = 7): List<Prochain> {
         val td = ds(today); val ym = ym(today)
         val retard = listOf(prevM(ym), ym).flatMap { m ->
-            recsOf(s, m).filter { it.sens == DEBIT && it.id !in done(s, m) && it.id !in skipped(s, m) && dayOf(m, it.jour) < td }
+            recsOf(s, m).filter { it.sens == DEBIT && it.id !in done(s, m) && dayOf(m, it.jour) < td }
                 .map { Prochain(it, dayOf(m, it.jour), recAmt(s, it, m)).apply { retard = true } }
         }.filter { (s.depart == null || it.date.take(7) >= s.depart) && (s.solde == null || it.date > s.solde.date) }.sortedBy { it.date }
         return retard + (0 until n).flatMap { k ->

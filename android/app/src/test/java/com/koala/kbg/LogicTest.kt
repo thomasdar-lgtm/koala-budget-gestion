@@ -399,5 +399,7 @@ class LogicTest {
         so = Logic.calcSoldes(s, "2026-12", today)
         eq(400.0, so.reel); eq(1000.0 - 600 - 13.49 + 2400, so.prev)         // coché : le solde réel bouge, la fin de mois ne change pas
         assertTrue(Logic.prochains(s, today).none { it.retard })
+        s = Logic.toggleRecUser(s, "r1", "2026-12")                          // décoché : de nouveau « à cocher »
+        assertTrue(Logic.prochains(s, today).any { it.retard && it.r.id == "r1" })
     }
 }
