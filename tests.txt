@@ -1,0 +1,1 @@
+<testsuite name="com.koala.kbg.ScreensShot" tests="41" skipped="0" failures="0" errors="0" timestamp="2026-12-01T14:29:32.419Z" hostname="runnervm3lb7s" time="11.802">
