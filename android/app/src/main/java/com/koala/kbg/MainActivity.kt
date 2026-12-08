@@ -182,7 +182,9 @@ fun KbgApp() {
     LaunchedEffect(Nav.paieMultiReq) { if (Nav.paieMultiReq > 0) runCatching { pickPdfs.launch(arrayOf("application/pdf")) } }
     LaunchedEffect(Nav.paieReq) { if (Nav.paieReq > 0) runCatching { pickPdf.launch(arrayOf("application/pdf")) } }
     LifecycleResumeEffect(Unit) { Db.tick(); onPauseOrDispose { } }
+    val ctxMaj = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
+        runCatching { Updater.reprendre(ctxMaj) }
         while (true) {
             runCatching { Updater.check() }.onSuccess { if (it != null && it.version != Upd.info?.version) { Upd.info = it; Upd.hidden = false } }
             delay(6 * 3600 * 1000L)
