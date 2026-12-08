@@ -253,7 +253,7 @@ private fun Montant(v: String, col: Color, focus: FocusRequester? = null, onChan
 
 /** catégories en tuiles (4 par ligne) */
 @Composable
-private fun CatGrid(cats: List<String>, value: String, onChange: (String) -> Unit) {
+internal fun CatGrid(cats: List<String>, value: String, onChange: (String) -> Unit) {
     cats.chunked(4).forEach { ligne ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ligne.forEach { c ->

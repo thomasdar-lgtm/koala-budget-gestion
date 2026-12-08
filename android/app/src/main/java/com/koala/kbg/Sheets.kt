@@ -94,6 +94,7 @@ private fun SheetBody(sh: Sheet) {
         Sheet.PaieLot -> PaieLotSheet()
         Sheet.CatList -> CatsSheet()
         Sheet.Abos -> AbosSheet()
+        is Sheet.ImportCB -> ImportCbSheet(sh.uri)
         Sheet.Export -> ExportSheet()
         is Sheet.CatEdit -> CatEditSheet(sh.nom, sh.sens)
         is Sheet.EpDetail -> EpDetailSheet(sh.id)
@@ -115,6 +116,7 @@ internal fun MenuSheet() {
     MenuGroup {
         MenuRow("Pointer avec la banque") { Nav.open(Sheet.Solde) }
         MenuRow("Début du suivi", Db.s.depart?.let { Logic.fmtM(it) } ?: "non défini") { Nav.open(Sheet.Depart) }
+        MenuRow("Importer une capture CB") { Nav.open(Sheet.ImportCB(null)) }
         MenuRow("Abonnements & prélèvements") { Nav.open(Sheet.Abos) }
         MenuRow("Catégories", Db.s.cats.size.let { if (it == 0) "" else "+$it" }) { Nav.open(Sheet.CatList) }
         MenuRow("Bulletins de paie", Db.s.paie.size.let { if (it == 0) "" else "$it" }) { Nav.close(); Nav.page = "paie" }

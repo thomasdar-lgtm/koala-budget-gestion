@@ -311,4 +311,4 @@ private fun EpargneSection(s: St, today: java.time.LocalDate) {
 
 private val JC = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 /** « ven. 4 » */
-private fun jourCourt(d: String): String = runCatching { val x = java.time.LocalDate.parse(d); JC[x.dayOfWeek.value - 1] + " " + x.dayOfMonth }.getOrDefault(d)
+internal fun jourCourt(d: String): String = runCatching { val x = java.time.LocalDate.parse(d); JC[x.dayOfWeek.value - 1] + " " + x.dayOfMonth }.getOrDefault(d)

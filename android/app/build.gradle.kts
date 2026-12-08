@@ -13,8 +13,8 @@ android {
         applicationId = "com.koala.kbg"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2041
-        versionName = "2.41"
+        versionCode = 2042
+        versionName = "2.42"
     }
 
     signingConfigs {
@@ -56,6 +56,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    implementation("com.google.mlkit:text-recognition:16.0.1")   // lecture des captures CB, sur le téléphone
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

@@ -112,6 +112,7 @@ sealed class Sheet {
     data object PaieLot : Sheet()
     data object CatList : Sheet()
     data object Abos : Sheet()
+    data class ImportCB(val uri: android.net.Uri?) : Sheet()
     data object Export : Sheet()
     data class EpDetail(val id: String) : Sheet()
     data class EpEdit(val id: String?) : Sheet()
@@ -138,6 +139,12 @@ class MainActivity : FragmentActivity() {
     /** appui long sur l'icône : Nouvelle dépense / Nouvelle entrée */
     private fun shortcut(i: Intent?) {
         if (i == null) return
+        if (i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true) {      // capture partagée depuis la galerie
+            @Suppress("DEPRECATION") val u = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            i.action = null
+            if (u != null) { Nav.go("saisie"); Nav.open(Sheet.ImportCB(u)) }
+            return
+        }
         val sens = when (i.action) { "com.koala.kbg.ADD_DEBIT" -> DEBIT; "com.koala.kbg.ADD_CREDIT" -> CREDIT; else -> return }
         i.action = null
         Nav.go("saisie"); Nav.open(Sheet.AddTx(sens))

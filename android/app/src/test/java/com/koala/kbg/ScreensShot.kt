@@ -148,5 +148,17 @@ class ScreensShot {
         val st = sample().let { x -> x.rec.first { it.sens == DEBIT && it.credId == null && it.jour < 18 }.let { r -> Logic.toggleRecUser(x, r.id, "2026-12") } }
         Db.preview(st, day); Nav.tab = "home"; paparazzi.snapshot("41_a_cocher") { Frame { HomeScreen() } }
     }
+    private fun mots(): List<Releve.Mot> {
+        val out = ArrayList<Releve.Mot>()
+        fun li(txt: String, l: Int, tp: Int) { var x = l; txt.split(' ').forEach { w -> out += Releve.Mot(w, x, tp, x + w.length * 20, tp + 30); x += w.length * 20 + 12 } }
+        li("Hier", 64, 100)
+        li("BOULANGERIE DU", 244, 200); li("CENTRE", 244, 246); li("- 6,40 €", 790, 240); li("Alimentation &", 244, 300); li("restaurants - Autres", 244, 346)
+        li("STATION TOTAL", 244, 480); li("- 62,10 €", 790, 500); li("Carburant", 244, 530)
+        li("Mercredi 16 décembre 2026", 64, 700)
+        li("SUPER U VILLE", 244, 800); li("- 84,30 €", 790, 820); li("Supermarché, épicerie", 244, 850)
+        li("SNCF CONNECT", 244, 1000); li("- 49,00 €", 790, 1020); li("Transport", 244, 1050)
+        return out
+    }
+    @Test fun importCb() { Db.preview(sample(), day); paparazzi.snapshot("42_import_cb") { SheetFrame { ImportCbSheet(null, mots() to 1080, day) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

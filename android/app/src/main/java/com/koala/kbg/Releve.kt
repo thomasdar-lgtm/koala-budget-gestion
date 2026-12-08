@@ -1,0 +1,140 @@
+package com.koala.kbg
+
+import java.time.LocalDate
+
+/**
+ * Lecture d'une capture d'écran des dépenses CB de l'appli Crédit Agricole.
+ * Entrée : les mots lus sur l'image (texte + position), sans dépendance Android, pour être testable.
+ * Mise en page attendue : titres de jour à gauche (« Hier », « Samedi 05 décembre 2026 »),
+ * puis des cartes : icône | commerçant (1 à 3 lignes) + catégorie banque | montant à droite.
+ */
+object Releve {
+    data class Mot(val t: String, val l: Int, val tp: Int, val r: Int, val b: Int) { val cy get() = (tp + b) / 2; val h get() = b - tp }
+    data class Lu(val date: String, val libelle: String, val catBanque: String, val montant: Double, val sens: String)
+
+    private val MOIS = listOf("janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre")
+    private val JOURS = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+    private fun plain(x: String) = java.text.Normalizer.normalize(x.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    private class Ligne(val mots: MutableList<Mot>) {
+        val cy get() = mots.sumOf { it.cy } / mots.size
+        val l get() = mots.minOf { it.l }
+        val txt get() = mots.sortedBy { it.l }.map { it.t }.filter { w -> w.any { it.isLetterOrDigit() || it == '*' || it == '&' || it == '-' || it == '+' || it == '€' } }
+            .joinToString(" ").trim()
+    }
+
+    /** regroupe des mots en lignes visuelles */
+    private fun lignes(mots: List<Mot>): List<Ligne> {
+        if (mots.isEmpty()) return emptyList()
+        val hm = mots.map { it.h }.sorted()[mots.size / 2].coerceAtLeast(4)
+        val out = ArrayList<Ligne>()
+        mots.sortedBy { it.cy }.forEach { m ->
+            val g = out.lastOrNull()?.takeIf { kotlin.math.abs(it.cy - m.cy) < hm * 0.55 }
+            if (g != null) g.mots += m else out += Ligne(mutableListOf(m))
+        }
+        return out
+    }
+
+    /** « Hier », « Aujourd'hui », « Samedi 05 décembre 2026 » → date ; sinon null */
+    fun dateTitre(txt: String, jour: LocalDate): String? {
+        val p = plain(txt).replace(Regex("[^a-z0-9' ]"), " ").trim().replace(Regex("\\s+"), " ")
+        if (p == "hier") return Logic.ds(jour.minusDays(1))
+        if (p == "aujourd'hui" || p == "aujourdhui" || p == "aujourd hui") return Logic.ds(jour)
+        val m = Regex("^(?:(" + JOURS.joinToString("|") + ") )?(\\d{1,2}) (" + MOIS.joinToString("|") + ")(?: (\\d{4}))?$").find(p) ?: return null
+        val d = m.groupValues[2].toInt(); val mo = MOIS.indexOf(m.groupValues[3]) + 1
+        val an = m.groupValues[4].toIntOrNull() ?: (if (mo > jour.monthValue) jour.year - 1 else jour.year)
+        return runCatching { Logic.ds(LocalDate.of(an, mo, d)) }.getOrNull()
+    }
+
+    /** « - 36,95 € », « −1 234,50 € », « + 12,00 € » → (montant, sens) */
+    fun montant(txt: String): Pair<Double, String>? {
+        val t = txt.replace(' ', ' ').replace("€", " ").trim()
+        val sens = if (t.contains('+')) CREDIT else DEBIT
+        val m = Regex("(\\d{1,3}(?:[ .]?\\d{3})*)[,.](\\d{2})(?!\\d)").find(t)
+        val v = if (m != null) (m.groupValues[1].replace(" ", "").replace(".", "") + "." + m.groupValues[2]).toDoubleOrNull()
+        else Regex("\\d{3,7}").find(t.replace(" ", ""))?.value?.let { (it.dropLast(2) + "." + it.takeLast(2)).toDoubleOrNull() }   // virgule perdue
+        return v?.takeIf { it > 0 }?.let { it to sens }
+    }
+
+    private fun estCategorie(x: String): Boolean {
+        val lettres = x.filter { it.isLetter() }
+        if (lettres.isEmpty()) return x.trim().startsWith("-")
+        if (x.contains('&') || x.contains(',') || x.trim().startsWith("-") || x.contains(" - ") || x.trimEnd().endsWith("-")) return true
+        if (plain(x).let { it == "autres" || it.contains("categoriser") }) return true
+        val maj = lettres.count { it.isUpperCase() }.toDouble() / lettres.length
+        return maj < 0.5 && x.none { it.isDigit() }
+    }
+
+    fun lire(mots: List<Mot>, largeur: Int, jourCapture: LocalDate): List<Lu> {
+        val W = largeur.toDouble()
+        fun estMontantMot(m: Mot) = m.l > W * 0.6 && m.t.any { it.isDigit() || it == '€' || it == '-' || it == '–' || it == '+' }
+        val colMontant = mots.filter { estMontantMot(it) }
+        val reste = mots.filter { !estMontantMot(it) }
+
+        // titres de jour (alignés tout à gauche) et lignes de texte des cartes
+        data class Titre(val cy: Int, val date: String)
+        val titres = ArrayList<Titre>(); val texte = ArrayList<Ligne>()
+        lignes(reste).forEach { li ->
+            val d = if (li.l < W * 0.12) dateTitre(li.txt, jourCapture) else null
+            if (d != null) titres += Titre(li.cy, d)
+            else {
+                val ms = li.mots.filter { it.l >= W * 0.17 }          // l'icône de catégorie, à gauche, est ignorée
+                if (ms.isNotEmpty()) texte += Ligne(ms.toMutableList())
+            }
+        }
+        titres.sortBy { it.cy }
+        fun section(cy: Int) = titres.indexOfLast { it.cy < cy }
+
+        data class Mt(val cy: Int, val v: Double, val sens: String, val sec: Int)
+        val montants = lignes(colMontant).mapNotNull { li -> montant(li.txt)?.let { (v, s) -> Mt(li.cy, v, s, section(li.cy)) } }.filter { it.sec >= 0 }
+
+        // chaque ligne de texte rejoint le montant le plus proche du même jour
+        val parMontant = montants.associateWith { ArrayList<Ligne>() }
+        texte.forEach { li ->
+            val sec = section(li.cy); if (sec < 0) return@forEach
+            montants.filter { it.sec == sec }.minByOrNull { kotlin.math.abs(it.cy - li.cy) }?.let { parMontant[it]!! += li }
+        }
+        return montants.sortedBy { it.cy }.mapNotNull { m ->
+            val ls = parMontant[m]!!.sortedBy { it.cy }.map { it.txt }.filter { it.isNotBlank() }
+            if (ls.isEmpty()) return@mapNotNull null
+            var i = 1
+            while (i < ls.size && !estCategorie(ls[i])) i++
+            val lib = ls.take(i).joinToString(" ").replace(Regex("\\s+"), " ").trim()
+            val cat = ls.drop(i).joinToString(" ").replace(Regex("\\s+"), " ").replace(Regex("\\s*-\\s*$"), "").trim()
+            Lu(titres[m.sec].date, lib, cat, Logic.r2(m.v), m.sens)
+        }
+    }
+
+    /** catégorie KBG : d'abord tes saisies passées pour ce commerçant, puis la catégorie de la banque */
+    fun categorie(s: St, lu: Lu): String {
+        val p = plain(lu.libelle).replace(Regex("[^a-z0-9 ]"), " ").trim().replace(Regex("\\s+"), " ")
+        val mot1 = p.split(' ').firstOrNull { it.length >= 3 && it != "paypal" && it != "sumup" && it != "carte" }
+        val passees = s.tx.filter { it.type != "rec" && it.sens == lu.sens }.sortedByDescending { it.date }
+        passees.firstOrNull { plain(it.libelle).replace(Regex("[^a-z0-9 ]"), " ").trim().replace(Regex("\\s+"), " ") == p }?.let { return Logic.cat(s, it) }
+        if (mot1 != null) passees.firstOrNull { plain(it.libelle).contains(mot1) }?.let { return Logic.cat(s, it) }
+        if (lu.sens == CREDIT) return Cats.REV_AUTRES
+        val c = plain(lu.catBanque)
+        return when {
+            c.contains("supermarche") || c.contains("epicerie") || c.contains("hypermarche") -> "Alimentation"
+            c.contains("restaurant") || c.contains("bar") || c.contains("fast") -> "Restaurants & Sorties"
+            c.contains("peage") || c.contains("carburant") || c.contains("transport") || c.contains("parking") || c.contains("auto") -> "Transport & Carburant"
+            c.contains("internet") || c.contains("telephon") || c.contains("abonnement") || c.contains("energie") || c.contains("eau") -> "Factures & Abonnements"
+            c.contains("vetement") || c.contains("chaussure") || c.contains("beaute") || c.contains("coiffeur") -> "Vêtements & Beauté"
+            c.contains("sante") || c.contains("pharmacie") || c.contains("medecin") -> "Santé"
+            c.contains("loisir") || c.contains("jeux") || c.contains("jouet") || c.contains("sport") || c.contains("culture") -> "Loisirs & Culture"
+            c.contains("enfant") || c.contains("famille") -> "Famille & Enfants"
+            else -> Cats.DIVERS
+        }
+    }
+
+    /** dépenses déjà saisies : même date et même montant (une saisie ne couvre qu'une ligne lue) */
+    fun doublons(s: St, lus: List<Lu>): Set<Int> {
+        val pris = HashSet<Long>(); val out = HashSet<Int>()
+        lus.forEachIndexed { i, lu ->
+            s.tx.firstOrNull { it.id !in pris && it.sens == lu.sens && it.date == lu.date && kotlin.math.abs(it.montant - lu.montant) < 0.005 }
+                ?.let { pris += it.id; out += i }
+        }
+        return out
+    }
+}

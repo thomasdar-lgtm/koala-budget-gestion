@@ -28,7 +28,7 @@ jobs:
           gradle-version: '8.14.3'
 
       - name: Build
-        run: gradle testDebugUnitTest --tests 'com.koala.kbg.LogicTest' --tests 'com.koala.kbg.StoreTest' assembleRelease --no-daemon 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+        run: gradle testDebugUnitTest --tests 'com.koala.kbg.LogicTest' --tests 'com.koala.kbg.StoreTest' --tests 'com.koala.kbg.ReleveTest' assembleRelease --no-daemon 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
       - name: Screenshots
         continue-on-error: true
