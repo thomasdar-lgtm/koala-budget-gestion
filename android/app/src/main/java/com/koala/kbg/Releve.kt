@@ -41,10 +41,31 @@ object Releve {
         val p = plain(txt).replace(Regex("[^a-z0-9' ]"), " ").trim().replace(Regex("\\s+"), " ")
         if (p == "hier") return Logic.ds(jour.minusDays(1))
         if (p == "aujourd'hui" || p == "aujourdhui" || p == "aujourd hui") return Logic.ds(jour)
-        val m = Regex("^(?:(" + JOURS.joinToString("|") + ") )?(\\d{1,2}) (" + MOIS.joinToString("|") + ")(?: (\\d{4}))?$").find(p) ?: return null
-        val d = m.groupValues[2].toInt(); val mo = MOIS.indexOf(m.groupValues[3]) + 1
-        val an = m.groupValues[4].toIntOrNull() ?: (if (mo > jour.monthValue) jour.year - 1 else jour.year)
+        // tolérant aux erreurs de lecture : « Dimanche 06 decernbre 2026 », « 06 décembre »
+        val w = p.split(' ')
+        if (w.size > 4) return null
+        var i = 0
+        if (w.isNotEmpty() && proche(w[0], JOURS) != null) i = 1
+        val d = w.getOrNull(i)?.toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+        val mo = w.getOrNull(i + 1)?.let { proche(it, MOIS) }?.let { MOIS.indexOf(it) + 1 } ?: return null
+        val reste = w.drop(i + 2)
+        if (reste.size > 1) return null
+        val an = reste.firstOrNull()?.toIntOrNull()?.takeIf { it in 2000..2100 } ?: (if (mo > jour.monthValue) jour.year - 1 else jour.year)
         return runCatching { Logic.ds(LocalDate.of(an, mo, d)) }.getOrNull()
+    }
+
+    /** mot de la liste le plus proche (2 erreurs de lecture au plus) */
+    private fun proche(x: String, liste: List<String>): String? {
+        if (x.length < 3) return null
+        return liste.map { it to dist(x, it) }.filter { it.second <= (if (it.first.length <= 4) 1 else 2) }.minByOrNull { it.second }?.first
+    }
+    private fun dist(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) { val t = d[j]; d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1); prev = t }
+        }
+        return d[b.length]
     }
 
     /** « - 36,95 € », « −1 234,50 € », « + 12,00 € » → (montant, sens) */
@@ -128,12 +149,22 @@ object Releve {
         }
     }
 
-    /** dépenses déjà saisies : même date et même montant (une saisie ne couvre qu'une ligne lue) */
+    private fun cle(x: String) = plain(x).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.length >= 3 && it != "paypal" }.take(2)
+
+    /**
+     * dépenses déjà saisies (une saisie ne couvre qu'une ligne lue) :
+     * même montant le même jour, ou même montant et même commerçant à 3 jours près
+     * (une capture précédente a pu placer la dépense sur un autre jour)
+     */
     fun doublons(s: St, lus: List<Lu>): Set<Int> {
         val pris = HashSet<Long>(); val out = HashSet<Int>()
-        lus.forEachIndexed { i, lu ->
-            s.tx.firstOrNull { it.id !in pris && it.sens == lu.sens && it.date == lu.date && kotlin.math.abs(it.montant - lu.montant) < 0.005 }
-                ?.let { pris += it.id; out += i }
+        fun ecart(a: String, b: String) = kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(a), LocalDate.parse(b)))
+        val ordre = lus.indices.sortedBy { i -> if (s.tx.any { it.date == lus[i].date && kotlin.math.abs(it.montant - lus[i].montant) < 0.005 }) 0 else 1 }
+        ordre.forEach { i ->
+            val lu = lus[i]; val k = cle(lu.libelle)
+            val cands = s.tx.filter { it.id !in pris && it.sens == lu.sens && kotlin.math.abs(it.montant - lu.montant) < 0.005 && runCatching { ecart(it.date, lu.date) <= 3 }.getOrDefault(false) }
+            val t = cands.firstOrNull { it.date == lu.date } ?: cands.filter { c -> k.isNotEmpty() && cle(c.libelle).any { it in k } }.minByOrNull { ecart(it.date, lu.date) }
+            if (t != null) { pris += t.id; out += i }
         }
         return out
     }

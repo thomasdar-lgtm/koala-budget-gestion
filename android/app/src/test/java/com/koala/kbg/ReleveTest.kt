@@ -41,4 +41,17 @@ class ReleveTest {
         assertEquals("2025-12-28", Releve.dateTitre("Dimanche 28 décembre", j)); assertNull(Releve.dateTitre("MCDO DAX", j))
         assertEquals(27.32 to DEBIT, Releve.montant("_2732€")); assertEquals(0.8 to DEBIT, Releve.montant("- 0,80 €"))
     }
+
+    @Test fun titresMalLusEtDoublonsDecales() {
+        val j = LocalDate.of(2026, 12, 8)
+        assertEquals("2026-12-06", Releve.dateTitre("Dimanche 06 decernbre 2026", j))
+        assertEquals("2026-12-05", Releve.dateTitre("Sarnedi 05 décembre", j))
+        assertNull(Releve.dateTitre("MCDO ST PAUL LES DAX", j)); assertNull(Releve.dateTitre("ASF BAYONNE 12 VEDENE", j))
+        val deja = St(tx = listOf(Tx(1, "2026-12-07", "Mcdo St Paul Les Dax", 36.95, "Restaurants & Sorties", DEBIT),
+            Tx(2, "2026-12-06", "Boulangerie", 4.2, "Alimentation", DEBIT)))
+        val lus = listOf(Releve.Lu("2026-12-06", "MCDO ST PAUL LES DAX", "", 36.95, DEBIT),   // même commerçant, jour d'écart : doublon
+            Releve.Lu("2026-12-04", "AUTRE COMMERCE", "", 4.2, DEBIT),                      // même montant, autre commerçant, autre jour : pas un doublon
+            Releve.Lu("2026-12-06", "STATION", "", 4.2, DEBIT))                             // même montant, même jour : doublon
+        assertEquals(setOf(0, 2), Releve.doublons(deja, lus))
+    }
 }
