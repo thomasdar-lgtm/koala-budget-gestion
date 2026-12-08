@@ -87,7 +87,7 @@ internal fun ImportCbSheet(uri0: android.net.Uri?, essai: Pair<List<Releve.Mot>,
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 10.dp)) {
         var der = ""
         lignes.forEachIndexed { i, l ->
-            if (l.lu.date != der) { der = l.lu.date; T(jourCourt(l.lu.date) + " " + Logic.fmtD(l.lu.date).substring(3, 5).let { "/$it" }, 11.sp, K.Tx3, FontWeight.Bold, Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+            if (l.lu.date != der) { der = l.lu.date; T(jourCourt(l.lu.date) + "/" + Logic.fmtD(l.lu.date).substring(3, 5), 11.sp, K.Tx3, FontWeight.Bold, Modifier.padding(top = 10.dp, bottom = 2.dp)) }
             Row(Modifier.fillMaxWidth().clickable { l.coche = !l.coche }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(if (l.coche) K.Ac else Color.Transparent).border(1.5.dp, if (l.coche) K.Ac else K.Tx3, CircleShape),
                     contentAlignment = Alignment.Center) { if (l.coche) Text("✓", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold) }
