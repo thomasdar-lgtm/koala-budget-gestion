@@ -40,6 +40,8 @@ class ReleveTest {
         assertEquals("2026-01-02", Releve.dateTitre("Hier", j)); assertEquals("2026-01-03", Releve.dateTitre("Aujourd'hui", j))
         assertEquals("2025-12-28", Releve.dateTitre("Dimanche 28 décembre", j)); assertNull(Releve.dateTitre("MCDO DAX", j))
         assertEquals(27.32 to DEBIT, Releve.montant("_2732€")); assertEquals(0.8 to DEBIT, Releve.montant("- 0,80 €"))
+        assertEquals(0.79 to CREDIT, Releve.montant("0,79 €")); assertEquals(12.0 to DEBIT, Releve.montant("– 12,00 €"))
+        assertEquals("2026-11-28", Releve.dateTitre("Sarnecli 28 novembre 2026", LocalDate.of(2026, 12, 9)))
     }
 
     @Test fun titresMalLusEtDoublonsDecales() {

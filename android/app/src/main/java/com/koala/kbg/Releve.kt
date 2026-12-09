@@ -42,12 +42,12 @@ object Releve {
         if (p == "hier") return Logic.ds(jour.minusDays(1))
         if (p == "aujourd'hui" || p == "aujourdhui" || p == "aujourd hui") return Logic.ds(jour)
         // tolérant aux erreurs de lecture : « Dimanche 06 decernbre 2026 », « 06 décembre »
+        // le nom du jour peut être mal lu : on cherche « jour mois » en tête de ligne
         val w = p.split(' ')
         if (w.size > 4) return null
-        var i = 0
-        if (w.isNotEmpty() && proche(w[0], JOURS) != null) i = 1
-        val d = w.getOrNull(i)?.toIntOrNull()?.takeIf { it in 1..31 } ?: return null
-        val mo = w.getOrNull(i + 1)?.let { proche(it, MOIS) }?.let { MOIS.indexOf(it) + 1 } ?: return null
+        val i = (0..minOf(1, w.size - 2)).firstOrNull { k -> w[k].toIntOrNull()?.let { it in 1..31 } == true && proche(w[k + 1], MOIS) != null } ?: return null
+        val d = w[i].toInt()
+        val mo = MOIS.indexOf(proche(w[i + 1], MOIS)!!) + 1
         val reste = w.drop(i + 2)
         if (reste.size > 1) return null
         val an = reste.firstOrNull()?.toIntOrNull()?.takeIf { it in 2000..2100 } ?: (if (mo > jour.monthValue) jour.year - 1 else jour.year)
@@ -71,7 +71,8 @@ object Releve {
     /** « - 36,95 € », « −1 234,50 € », « + 12,00 € » → (montant, sens) */
     fun montant(txt: String): Pair<Double, String>? {
         val t = txt.replace(' ', ' ').replace("€", " ").trim()
-        val sens = if (t.contains('+')) CREDIT else DEBIT
+        // l'appli bancaire écrit « – 36,95 € » pour une dépense, « 0,79 € » (sans signe) pour une entrée
+        val sens = if (t.contains('+') || t.none { it == '-' || it == '–' || it == '—' || it == '−' || it == '_' }) CREDIT else DEBIT
         val m = Regex("(\\d{1,3}(?:[ .]?\\d{3})*)[,.](\\d{2})(?!\\d)").find(t)
         val v = if (m != null) (m.groupValues[1].replace(" ", "").replace(".", "") + "." + m.groupValues[2]).toDoubleOrNull()
         else Regex("\\d{3,7}").find(t.replace(" ", ""))?.value?.let { (it.dropLast(2) + "." + it.takeLast(2)).toDoubleOrNull() }   // virgule perdue
