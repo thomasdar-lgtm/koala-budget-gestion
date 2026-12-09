@@ -165,5 +165,9 @@ class ScreensShot {
         Db.preview(st, day); paparazzi.snapshot("43_carte") { SheetFrame { CarteSheet() } }
     }
     @Test fun recCarte() { Db.preview(sample(), day); paparazzi.snapshot("44_rec_carte") { SheetFrame { RecEditSheet(sample().rec.first { it.sens == DEBIT && it.credId == null }.id) } } }
+    @Test fun rembCarte() {
+        val st = sample().let { x -> x.copy(tx = x.tx + Tx(995, "2026-12-01", "Google One", 0.79, "Revenus Autres", CREDIT, carte = true)) }
+        Db.preview(st, day); paparazzi.snapshot("45_remb_carte") { SheetFrame { TxFormSheet(995) } }
+    }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

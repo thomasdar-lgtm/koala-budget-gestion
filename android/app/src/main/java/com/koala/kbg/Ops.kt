@@ -419,12 +419,12 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     if (!rec) Field(note, { note = it.take(120) }, "Note (facultatif)", placeholder = "ex : garantie 2 ans")
     if (!rec) Justif(just, { n -> just = n; tmp = n != null }) { Db.openJust(ctx, it) || run { Nav.notify("Impossible d'ouvrir le justificatif", true); true } }
 
-    val opts = (sens == DEBIT && !rec && t0?.type != "rec") || t0 == null
+    val opts = (!rec && t0?.type != "rec") || t0 == null
     if (opts) Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(vertical = 4.dp)) {
         if (sens == DEBIT && !rec && t0?.type != "rec") Interrupteur("💳 Payé par carte", "prélevé en fin de mois", carte) { carte = it }
         if (sens == CREDIT && !rec && t0?.type != "rec") Interrupteur("💳 Remboursé sur la carte", "déduit des paiements carte du mois", carteRemb) { carteRemb = it }
         if (t0 == null) {
-            if (sens == DEBIT && !rec) Divider()
+            if (!rec) Divider()
             Interrupteur("🔁 Récurrente", if (rec) "" else "en faire une récurrente", rec) { rec = it }
             if (rec) Box(Modifier.padding(horizontal = 14.dp)) { FreqChoix(freq) { freq = it } }
             if (rec) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
