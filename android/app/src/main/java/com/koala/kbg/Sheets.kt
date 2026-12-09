@@ -158,7 +158,7 @@ private fun MenuGroup(content: @Composable androidx.compose.foundation.layout.Co
 
 @Composable
 private fun MenuRow(title: String, sub: String = "", onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         T(title, 14.sp, K.Tx, FontWeight.SemiBold, Modifier.weight(1f))
         if (sub.isNotEmpty()) T(sub, 12.sp, K.Tx3)
         T("  ›", 15.sp, K.Tx3)
