@@ -819,6 +819,17 @@ internal fun CarteSheet() {
         T("Total en attente", 11.5.sp, K.Tx2); T(Logic.fmt(L.sumOf { it.montant }), 22.sp, K.Tx, FontWeight.ExtraBold)
         T("${L.size} paiement${if (L.size > 1) "s" else ""}", 11.5.sp, K.Tx3)
     }
+    // achats de fin de mois : la banque les reçoit quelques jours plus tard et les prélève le mois suivant
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T("Fin de mois reportée", 13.5.sp, K.Tx, FontWeight.SemiBold)
+            T(if (s.carteDecal == 0) "les achats sont prélevés le mois même" else "les achats des ${s.carteDecal} derniers jours passent au mois suivant", 11.5.sp, K.Tx3)
+        }
+        T("−", 20.sp, K.Tx2, FontWeight.Bold, Modifier.clip(RoundedCornerShape(8.dp)).clickable { if (s.carteDecal > 0) Db.edit { it.copy(carteDecal = it.carteDecal - 1) } }.padding(horizontal = 12.dp, vertical = 2.dp))
+        T("${s.carteDecal} j", 14.sp, K.Tx, FontWeight.Bold)
+        T("+", 20.sp, K.Tx2, FontWeight.Bold, Modifier.clip(RoundedCornerShape(8.dp)).clickable { if (s.carteDecal < 10) Db.edit { it.copy(carteDecal = it.carteDecal + 1) } }.padding(horizontal = 12.dp, vertical = 2.dp))
+    }
     if (dbl.isEmpty()) T("✅ Aucun doublon repéré", 13.sp, K.Gr, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
     else {
         MenuSec("⚠️ Doublons possibles (${dbl.size})")

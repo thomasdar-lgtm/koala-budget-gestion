@@ -488,6 +488,7 @@ internal fun RecEditSheet(id: String?) {
     var debut by remember { mutableStateOf(r0?.debut ?: Logic.ym(Db.today).let { m -> Db.s.depart?.takeIf { it > m } ?: m }) }
     var ep by remember { mutableStateOf(r0?.epId) }
     var freq by remember { mutableStateOf(r0?.freq ?: 1) }
+    var carteR by remember { mutableStateOf(r0?.carte ?: false) }
     val col = K.Tx
     T("🔁 " + (if (r0 != null) "Récurrente" else "Nouvelle récurrente"), 13.sp, K.Tx2, FontWeight.Bold, Modifier.fillMaxWidth().padding(bottom = 10.dp), TextAlign.Center)
     SensPill(sens) { sens = it; if (cat !in Cats.of(it)) cat = "" }
@@ -503,14 +504,17 @@ internal fun RecEditSheet(id: String?) {
         T("›", 20.sp, K.Tx2, modifier = Modifier.padding(horizontal = 10.dp).tap { jour = jour % 31 + 1 })
     }
     FreqChoix(freq) { freq = it }
+    if (sens == DEBIT) Box(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2)) {
+        Interrupteur("💳 Payée par carte", "comptée dans les paiements carte (débit différé)", carteR) { carteR = it }
+    }
     MoisPas(if (freq == 1) "À partir de" else "Première fois en", debut) { debut = it }
     Spacer(Modifier.height(10.dp))
     Btn(if (r0 != null) "Enregistrer" else "Ajouter", bg = K.Ac) {
         val v = num(amt)
         if (lib.isBlank() || v == null || v <= 0) { Nav.notify("Montant et nom requis", true); return@Btn }
         val c = cat.ifEmpty { "Divers" }
-        if (r0 != null) Db.edit { st -> Logic.setRecDebut(st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour, epId = ep, freq = freq) else it }), r0.id, debut) }
-        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now, debut = debut, epId = ep, freq = freq)) } }
+        if (r0 != null) Db.edit { st -> Logic.setRecDebut(st.copy(rec = st.rec.map { if (it.id == r0.id) it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, jour = jour, epId = ep, freq = freq, carte = sens == DEBIT && carteR) else it }), r0.id, debut).let { Logic.majCarteRec(it, r0.id) } }
+        else { val now = System.currentTimeMillis(); Db.edit { it.copy(rec = it.rec + Rec("r$now", lib.trim(), Logic.r2(v), sens, c, jour, now, debut = debut, epId = ep, freq = freq, carte = sens == DEBIT && carteR)) } }
         Db.tick(); Nav.close()
     }
     if (r0 != null) T("Supprimer", 13.5.sp, K.Re, FontWeight.SemiBold, Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).clickable {

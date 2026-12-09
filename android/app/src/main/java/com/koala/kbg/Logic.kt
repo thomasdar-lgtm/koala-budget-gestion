@@ -93,7 +93,7 @@ object Logic {
             if (recTxOf(s, r, ym) == null) {
                 tx = tx + Tx(
                     id = nextId(s), date = dayOf(ym, r.jour), libelle = r.libelle, montant = recAmt(s, r, ym),
-                    categorie = r.categorie, sens = r.sens, type = "rec", displayMonth = ym, recId = r.id, epId = r.epId,
+                    categorie = r.categorie, sens = r.sens, type = "rec", displayMonth = ym, recId = r.id, epId = r.epId, carte = if (r.carte) true else null,
                 )
             }
             s.copy(tx = tx, recDone = s.recDone + (ym to d + rid))
@@ -165,20 +165,22 @@ object Logic {
     }
 
     // ── carte à débit différé ───────────────────────────────
-    fun isCard(t: Tx) = t.sens == DEBIT && t.type != "rec" && t.carte != false
+    fun isCard(t: Tx) = t.sens == DEBIT && (if (t.type == "rec") t.carte == true else t.carte != false)
     fun lastBizDay(y: Int, m: Int): String {
         var d = YearMonth.of(y, m).atEndOfMonth()
         while (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY) d = d.minusDays(1)
         return d.toString()
     }
-    fun debitDate(ds: String): String {
+    /** date de prélèvement d'un achat carte ; decal = jours avant que la banque reçoive l'achat */
+    fun debitDate(ds0: String, decal: Int = 0): String {
+        val ds = if (decal > 0) LocalDate.parse(ds0).plusDays(decal.toLong()).toString() else ds0
         val y = ds.take(4).toInt(); val m = ds.substring(5, 7).toInt()
         val l = lastBizDay(y, m)
         if (ds < l) return l
         val n = YearMonth.of(y, m).plusMonths(1)
         return lastBizDay(n.year, n.monthValue)
     }
-    fun encours(s: St, d: String): Double = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date) > d }.sumOf { it.montant }
+    fun encours(s: St, d: String): Double = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date, s.carteDecal) > d }.sumOf { it.montant }
 
     // ── soldes ──────────────────────────────────────────────
     data class Soldes(val reel: Double, val prev: Double, val anchor: Solde?)
@@ -710,7 +712,7 @@ object Logic {
 
     // ── paiements carte et doublons ──
     /** paiements carte pas encore prélevés à la date d (ceux de la pastille 💳) */
-    fun carteEnCours(s: St, d: String): List<Tx> = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date) > d }
+    fun carteEnCours(s: St, d: String): List<Tx> = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date, s.carteDecal) > d }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     /**
@@ -733,5 +735,11 @@ object Logic {
             out += a to b; vus += b.id
         }
         return out
+    }
+
+    /** applique « payée par carte » d'une récurrente aux opérations déjà cochées */
+    fun majCarteRec(s: St, rid: String): St {
+        val r = s.rec.find { it.id == rid } ?: return s
+        return s.copy(tx = s.tx.map { if (it.recId == rid) it.copy(carte = if (r.carte) true else null) else it })
     }
 }

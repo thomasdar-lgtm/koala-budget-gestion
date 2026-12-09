@@ -164,5 +164,6 @@ class ScreensShot {
         val st = sample().let { x -> x.copy(tx = x.tx + Tx(990, "2026-12-14", "Mcdo St Paul", 36.95, "Restaurants & Sorties", DEBIT) + Tx(991, "2026-12-15", "MCDO ST PAUL", 36.95, "Restaurants & Sorties", DEBIT)) }
         Db.preview(st, day); paparazzi.snapshot("43_carte") { SheetFrame { CarteSheet() } }
     }
+    @Test fun recCarte() { Db.preview(sample(), day); paparazzi.snapshot("44_rec_carte") { SheetFrame { RecEditSheet(sample().rec.first { it.sens == DEBIT && it.credId == null }.id) } } }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

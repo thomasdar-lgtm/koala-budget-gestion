@@ -427,4 +427,19 @@ class LogicTest {
         assertEquals(listOf(3L to 4L, 1L to 2L), d.map { it.first.id to it.second.id })
         assertEquals(listOf(1L to 2L), Logic.doublonsPossibles(s, L, setOf("3-4")).map { it.first.id to it.second.id })
     }
+
+    @Test fun carteRecurrentesEtFinDeMois() {
+        var s = St(rec = listOf(Rec("g1", "Google One", 2.99, DEBIT, "Divers", 1, carte = true), Rec("l1", "Loyer", 350.0, DEBIT, "Logement & Charges", 1)),
+            tx = listOf(Tx(1, "2026-11-26", "Leclerc", 50.0, "Alimentation", DEBIT), Tx(2, "2026-11-27", "Lidl", 60.0, "Alimentation", DEBIT),
+                Tx(3, "2026-12-02", "Action", 10.0, "Divers", DEBIT)))
+        s = Logic.toggleRec(s, "g1", "2026-12"); s = Logic.toggleRec(s, "l1", "2026-12")
+        assertTrue(Logic.isCard(s.tx.first { it.recId == "g1" })); assertFalse(Logic.isCard(s.tx.first { it.recId == "l1" }))
+        // décalage 3 jours : l'achat du 27/11 (vendredi) est prélevé fin décembre, celui du 26/11 fin novembre
+        assertEquals("2026-12-31", Logic.debitDate("2026-11-27", 3)); assertEquals("2026-11-30", Logic.debitDate("2026-11-26", 3))
+        eq(72.99, Logic.encours(s, "2026-12-09"))
+        eq(12.99, Logic.encours(s.copy(carteDecal = 0), "2026-12-09"))
+        assertEquals(3, Json.parse(Json.write(s)).carteDecal); assertTrue(Json.parse(Json.write(s)).rec[0].carte)
+        s = Logic.majCarteRec(s.copy(rec = s.rec.map { if (it.id == "g1") it.copy(carte = false) else it }), "g1")
+        assertFalse(Logic.isCard(s.tx.first { it.recId == "g1" }))
+    }
 }

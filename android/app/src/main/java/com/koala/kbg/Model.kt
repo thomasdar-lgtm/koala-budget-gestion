@@ -44,6 +44,7 @@ data class Rec(
     val credId: String? = null,
     val epId: String? = null,             // versement / retrait d'épargne chaque mois
     val freq: Int = 1,                    // tous les 1, 3, 6 ou 12 mois (à partir de « debut »)
+    val carte: Boolean = false,           // payée par carte à débit différé
 )
 
 data class Cred(
@@ -92,6 +93,7 @@ data class St(
     val ovr: Map<String, String> = emptyMap(),   // ancienne surcharge de catégorie (version web)
     val lastSeen: String? = null,
     val depart: String? = null,                  // début du suivi : aucune récurrente avant ce mois
+    val carteDecal: Int = 3,                     // la banque reçoit les achats carte N jours après : fin de mois → débit du mois suivant
     val cats: List<CatPerso> = emptyList(),      // catégories ajoutées à la main
     val ep: List<Ep> = emptyList(),              // comptes d'épargne
     val updatedAt: Long = 0,
@@ -149,7 +151,7 @@ object Json {
                     categorie = r.str("categorie") ?: "Divers",
                     jour = (r.num("jour") ?: 5.0).toInt().coerceIn(1, 31),
                     createdAt = r.num("createdAt")?.toLong(),
-                    debut = r.str("debut"), fin = r.str("fin"), credId = r.str("credId"), epId = r.str("epId"),
+                    debut = r.str("debut"), fin = r.str("fin"), credId = r.str("credId"), epId = r.str("epId"), carte = r.optBoolean("carte", false),
                     freq = (r.num("freq")?.toInt() ?: 1).let { if (it in listOf(1, 3, 6, 12)) it else 1 },
                 )
             }
@@ -209,7 +211,7 @@ object Json {
         return St(
             tx = tx, rec = rec, recDone = months(o.optJSONObject("recDone")), recSkip = months(o.optJSONObject("recSkip")),
             bud = bud, solde = solde, cred = cred, paie = paie, ovr = ovr,
-            lastSeen = o.str("lastSeen"), depart = o.str("depart"), cats = cats, ep = ep, updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
+            lastSeen = o.str("lastSeen"), depart = o.str("depart"), carteDecal = (o.num("carteDecal")?.toInt() ?: 3).coerceIn(0, 10), cats = cats, ep = ep, updatedAt = o.num("_updatedAt")?.toLong() ?: 0,
         )
     }
 
@@ -236,7 +238,7 @@ object Json {
                     put("id", r.id); put("libelle", r.libelle); put("montant", r.montant); put("sens", r.sens)
                     put("categorie", r.categorie); put("jour", r.jour)
                     r.createdAt?.let { put("createdAt", it) }
-                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }; r.epId?.let { put("epId", it) }; if (r.freq != 1) put("freq", r.freq)
+                    r.debut?.let { put("debut", it) }; r.fin?.let { put("fin", it) }; r.credId?.let { put("credId", it) }; r.epId?.let { put("epId", it) }; if (r.freq != 1) put("freq", r.freq); if (r.carte) put("carte", true)
                 })
             }
         })
@@ -275,6 +277,7 @@ object Json {
         s.solde?.let { o.put("solde", JSONObject().put("montant", it.montant).put("date", it.date)) }
         s.lastSeen?.let { o.put("lastSeen", it) }
         s.depart?.let { o.put("depart", it) }
+        o.put("carteDecal", s.carteDecal)
         o.put("_updatedAt", s.updatedAt)
         return o.toString()
     }
