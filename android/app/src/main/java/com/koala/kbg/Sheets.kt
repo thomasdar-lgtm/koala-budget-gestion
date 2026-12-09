@@ -816,7 +816,7 @@ internal fun CarteSheet() {
     val dbl = Logic.doublonsPossibles(s, L, ignores)
     SheetTitle("Paiements carte", "Prélevés par la banque le " + Logic.fmtD(Logic.debitDate(d)) + ".")
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(14.dp)) {
-        T("Total en attente", 11.5.sp, K.Tx2); T(Logic.fmt(L.sumOf { it.montant }), 22.sp, K.Tx, FontWeight.ExtraBold)
+        T("Total en attente", 11.5.sp, K.Tx2); T(Logic.fmt(Logic.encours(s, d)), 22.sp, K.Tx, FontWeight.ExtraBold)
         T("${L.size} paiement${if (L.size > 1) "s" else ""}", 11.5.sp, K.Tx3)
     }
     // achats de fin de mois : la banque les reçoit quelques jours plus tard et les prélève le mois suivant

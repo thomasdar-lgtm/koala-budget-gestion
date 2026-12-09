@@ -442,4 +442,10 @@ class LogicTest {
         s = Logic.majCarteRec(s.copy(rec = s.rec.map { if (it.id == "g1") it.copy(carte = false) else it }), "g1")
         assertFalse(Logic.isCard(s.tx.first { it.recId == "g1" }))
     }
+
+    @Test fun remboursementSurCarte() {
+        val s = St(tx = listOf(Tx(1, "2026-12-02", "Action", 10.0, "Divers", DEBIT), Tx(2, "2026-12-01", "Google One", 0.79, "Revenus Autres", CREDIT, carte = true),
+            Tx(3, "2026-12-01", "Salaire", 2000.0, "Revenus Salaire", CREDIT)))
+        eq(9.21, Logic.encours(s, "2026-12-09")); assertEquals(2, Logic.carteEnCours(s, "2026-12-09").size)
+    }
 }

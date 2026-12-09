@@ -351,6 +351,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     var dm by remember { mutableStateOf(t0?.mois ?: Logic.ym(today)) }
     var cat by remember { mutableStateOf(t0?.let { Logic.cat(s, it) } ?: "") }
     var carte by remember { mutableStateOf(t0?.carte != false) }
+    var carteRemb by remember { mutableStateOf(t0?.sens == CREDIT && t0.carte == true) }   // remboursement reçu sur la carte
     var ep by remember { mutableStateOf(t0?.epId) }
     var note by remember { mutableStateOf(t0?.note ?: "") }
     var freq by remember { mutableStateOf(1) }
@@ -421,6 +422,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
     val opts = (sens == DEBIT && !rec && t0?.type != "rec") || t0 == null
     if (opts) Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(vertical = 4.dp)) {
         if (sens == DEBIT && !rec && t0?.type != "rec") Interrupteur("💳 Payé par carte", "prélevé en fin de mois", carte) { carte = it }
+        if (sens == CREDIT && !rec && t0?.type != "rec") Interrupteur("💳 Remboursé sur la carte", "déduit des paiements carte du mois", carteRemb) { carteRemb = it }
         if (t0 == null) {
             if (sens == DEBIT && !rec) Divider()
             Interrupteur("🔁 Récurrente", if (rec) "" else "en faire une récurrente", rec) { rec = it }
@@ -445,7 +447,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
             t0 != null -> {
                 Db.edit { st -> st.copy(tx = st.tx.map {
                     if (it.id != t0.id) it else it.copy(libelle = lib.trim(), montant = Logic.r2(v), sens = sens, categorie = c, date = date,
-                        displayMonth = if (dm != date.take(7)) dm else null, carte = if (it.type != "rec") sens == DEBIT && carte else it.carte,
+                        displayMonth = if (dm != date.take(7)) dm else null, carte = if (it.type != "rec") (if (sens == DEBIT) carte else carteRemb) else it.carte,
                         epId = if (it.type != "rec") ep else it.epId, just = j, note = note.trim().ifEmpty { null })
                 }, ovr = st.ovr - t0.id.toString()) }
                 Nav.notify("Opération modifiée")
@@ -456,7 +458,7 @@ internal fun TxFormSheet(id: Long?, sens0: String = DEBIT) {
                 Db.tick(); Nav.notify("🔁 Récurrente ajoutée")
             }
             else -> {
-                Db.edit { st -> st.copy(tx = st.tx + Tx(idTx, date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else false, epId = ep, just = j, note = note.trim().ifEmpty { null })) }
+                Db.edit { st -> st.copy(tx = st.tx + Tx(idTx, date, lib.trim(), Logic.r2(v), c, sens, "manuel", dm, carte = if (sens == DEBIT) carte else carteRemb, epId = ep, just = j, note = note.trim().ifEmpty { null })) }
                 val al = if (sens == DEBIT) Logic.budAlert(Db.s, c, dm) else null
                 when {
                     al == null -> Nav.notify((if (sens == DEBIT) "💸 " else "💰 ") + Logic.fmt(v))

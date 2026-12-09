@@ -166,6 +166,8 @@ object Logic {
 
     // ── carte à débit différé ───────────────────────────────
     fun isCard(t: Tx) = t.sens == DEBIT && (if (t.type == "rec") t.carte == true else t.carte != false)
+    /** remboursement reçu sur la carte : la banque le déduit des paiements carte du mois */
+    fun isCardCredit(t: Tx) = t.sens == CREDIT && t.type != "rec" && t.carte == true
     fun lastBizDay(y: Int, m: Int): String {
         var d = YearMonth.of(y, m).atEndOfMonth()
         while (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY) d = d.minusDays(1)
@@ -180,7 +182,7 @@ object Logic {
         val n = YearMonth.of(y, m).plusMonths(1)
         return lastBizDay(n.year, n.monthValue)
     }
-    fun encours(s: St, d: String): Double = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date, s.carteDecal) > d }.sumOf { it.montant }
+    fun encours(s: St, d: String): Double = r2(carteEnCours(s, d).sumOf { if (it.sens == DEBIT) it.montant else -it.montant })
 
     // ── soldes ──────────────────────────────────────────────
     data class Soldes(val reel: Double, val prev: Double, val anchor: Solde?)
@@ -712,7 +714,7 @@ object Logic {
 
     // ── paiements carte et doublons ──
     /** paiements carte pas encore prélevés à la date d (ceux de la pastille 💳) */
-    fun carteEnCours(s: St, d: String): List<Tx> = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date, s.carteDecal) > d }
+    fun carteEnCours(s: St, d: String): List<Tx> = s.tx.filter { (isCard(it) || isCardCredit(it)) && it.date <= d && debitDate(it.date, s.carteDecal) > d }
         .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
 
     /**

@@ -110,7 +110,7 @@ internal fun ImportCbSheet(uri0: android.net.Uri?, essai: Pair<List<Releve.Mot>,
             var st = st0
             lignes.filter { it.coche }.forEach { l ->
                 st = st.copy(tx = st.tx + Tx(Logic.nextId(st), l.lu.date, joliLibelle(l.lu.libelle), l.lu.montant, l.cat, l.lu.sens, "manuel",
-                    carte = l.lu.sens == DEBIT))
+                    carte = true))   // tout ce qui figure sur la capture CB passe par la carte, remboursements compris
             }
             st
         }
