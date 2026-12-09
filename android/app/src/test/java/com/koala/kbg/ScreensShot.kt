@@ -160,5 +160,9 @@ class ScreensShot {
         return out
     }
     @Test fun importCb() { Db.preview(sample(), day); paparazzi.snapshot("42_import_cb") { SheetFrame { ImportCbSheet(null, mots() to 1080, day) } } }
+    @Test fun carte() {
+        val st = sample().let { x -> x.copy(tx = x.tx + Tx(990, "2026-12-14", "Mcdo St Paul", 36.95, "Restaurants & Sorties", DEBIT) + Tx(991, "2026-12-15", "MCDO ST PAUL", 36.95, "Restaurants & Sorties", DEBIT)) }
+        Db.preview(st, day); paparazzi.snapshot("43_carte") { SheetFrame { CarteSheet() } }
+    }
     @Test fun solde() = shot("10_solde") { SheetFrame { SoldeSheet() } }
 }

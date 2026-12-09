@@ -94,6 +94,7 @@ private fun SheetBody(sh: Sheet) {
         Sheet.PaieLot -> PaieLotSheet()
         Sheet.CatList -> CatsSheet()
         Sheet.Abos -> AbosSheet()
+        Sheet.Carte -> CarteSheet()
         is Sheet.ImportCB -> ImportCbSheet(sh.uri)
         Sheet.Export -> ExportSheet()
         is Sheet.CatEdit -> CatEditSheet(sh.nom, sh.sens)
@@ -803,5 +804,47 @@ internal fun ExportSheet() {
         if (nb == 0) { Nav.notify("Aucune opération sur cette période", true); return@Btn }
         val nom = "KBG-" + (if (annee) ym.take(4) else ym) + ".csv"
         if (!Db.shareCsv(ctx, mois, nom)) Nav.notify("Export impossible", true)
+    }
+}
+
+// ═══ PAIEMENTS CARTE ═══════════════════════════════════════
+@Composable
+internal fun CarteSheet() {
+    val s = Db.s; val d = Logic.ds(Db.today)
+    val L = Logic.carteEnCours(s, d)
+    val ignores = (Db.pref("pas_doublon") ?: "").split(',').filter { it.isNotEmpty() }.toSet()
+    val dbl = Logic.doublonsPossibles(s, L, ignores)
+    SheetTitle("Paiements carte", "Prélevés par la banque le " + Logic.fmtD(Logic.debitDate(d)) + ".")
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(14.dp)) {
+        T("Total en attente", 11.5.sp, K.Tx2); T(Logic.fmt(L.sumOf { it.montant }), 22.sp, K.Tx, FontWeight.ExtraBold)
+        T("${L.size} paiement${if (L.size > 1) "s" else ""}", 11.5.sp, K.Tx3)
+    }
+    if (dbl.isEmpty()) T("✅ Aucun doublon repéré", 13.sp, K.Gr, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
+    else {
+        MenuSec("⚠️ Doublons possibles (${dbl.size})")
+        T("Même montant, même jour ou même commerçant à 3 jours près. Supprime celui qui est en trop.", 11.5.sp, K.Tx3, modifier = Modifier.padding(bottom = 8.dp))
+        dbl.forEach { (a, b) ->
+            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(K.Sf2).border(1.dp, K.Ye.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                listOf(a, b).forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { TxRow(s, t, pointage = false) { Nav.open(Sheet.EditTx(t.id)) } }
+                        T("🗑️", 16.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                            Nav.confirm("Supprimer ce paiement ?", t.libelle + " · " + Logic.fmtD(t.date) + " · " + Logic.fmt(t.montant), "Supprimer") {
+                                Db.edit { st -> st.copy(tx = st.tx.filter { it.id != t.id }) }; Nav.notify("🗑️ Doublon supprimé")
+                            }
+                        }.padding(8.dp))
+                    }
+                }
+                T("Ce n'est pas un doublon", 12.sp, K.Tx2, FontWeight.SemiBold, Modifier.align(Alignment.End).clip(RoundedCornerShape(8.dp)).clickable {
+                    Db.setPref("pas_doublon", (ignores + "${a.id}-${b.id}").joinToString(","))
+                    Nav.open(Sheet.Carte)
+                }.padding(horizontal = 6.dp, vertical = 8.dp))
+            }
+        }
+    }
+    MenuSec("Tous les paiements carte")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Sf2).padding(horizontal = 12.dp)) {
+        L.forEachIndexed { i, t -> if (i > 0) Divider(); TxRow(s, t, pointage = false) { Nav.open(Sheet.EditTx(t.id)) } }
     }
 }

@@ -55,7 +55,7 @@ fun HomeScreen() {
             if (so.anchor == null) T("Saisir mon solde bancaire ›", 12.5.sp, K.Ye, modifier = Modifier.padding(top = 2.dp).clickable { Nav.open(Sheet.Solde) })
             Chips {
                 Chip("Fin de mois", Logic.fmtS(so.prev), if (so.prev >= 0) Color.White else K.Re)
-                if (en > 0.004) Chip("💳", Logic.fmt(en) + " le " + Logic.fmtD(Logic.debitDate(Logic.ds(today))).take(5))
+                if (en > 0.004) Chip("💳", Logic.fmt(en) + " le " + Logic.fmtD(Logic.debitDate(Logic.ds(today))).take(5)) { Nav.open(Sheet.Carte) }
             }
             Spacer(Modifier.height(14.dp))
             Bar(day.toFloat() / jours, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.55f))), 6.dp, Color.White.copy(alpha = 0.12f))

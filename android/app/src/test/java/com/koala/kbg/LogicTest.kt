@@ -411,4 +411,20 @@ class LogicTest {
         assertEquals(listOf("r2"), Logic.done(s, "2026-12")); assertEquals(listOf("r1"), Logic.done(s, "2026-11"))
         assertEquals(2, s.tx.size)
     }
+
+    @Test fun doublonsCarte() {
+        val s = St(tx = listOf(
+            Tx(1, "2026-12-06", "Mcdo St Paul Les Dax", 36.95, "Restaurants & Sorties", DEBIT),
+            Tx(2, "2026-12-07", "MCDO ST PAUL LES DAX", 36.95, "Restaurants & Sorties", DEBIT),   // doublon décalé d'un jour
+            Tx(3, "2026-12-03", "Asf Benesse", 4.3, "Transport & Carburant", DEBIT),
+            Tx(4, "2026-12-03", "Asf Benesse", 4.3, "Transport & Carburant", DEBIT),              // même jour, même commerçant
+            Tx(5, "2026-12-05", "Leclerc", 20.0, "Alimentation", DEBIT),
+            Tx(6, "2026-12-07", "Action", 20.0, "Divers", DEBIT),                                // même montant, autre commerçant
+            Tx(7, "2026-12-01", "Loyer", 600.0, "Logement & Charges", DEBIT, type = "rec")))
+        val L = Logic.carteEnCours(s, "2026-12-09")
+        assertEquals(6, L.size)
+        val d = Logic.doublonsPossibles(s, L)
+        assertEquals(listOf(3L to 4L, 1L to 2L), d.map { it.first.id to it.second.id })
+        assertEquals(listOf(1L to 2L), Logic.doublonsPossibles(s, L, setOf("3-4")).map { it.first.id to it.second.id })
+    }
 }

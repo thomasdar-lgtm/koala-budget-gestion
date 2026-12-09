@@ -112,6 +112,7 @@ sealed class Sheet {
     data object PaieLot : Sheet()
     data object CatList : Sheet()
     data object Abos : Sheet()
+    data object Carte : Sheet()
     data class ImportCB(val uri: android.net.Uri?) : Sheet()
     data object Export : Sheet()
     data class EpDetail(val id: String) : Sheet()

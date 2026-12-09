@@ -707,4 +707,31 @@ object Logic {
         sb.append("\r\n;Total entrées;;;").append(n(e)).append("\r\n;Total sorties;;;").append(n(-d)).append("\r\n;Résultat;;;").append(n(e - d)).append("\r\n")
         return sb.toString()
     }
+
+    // ── paiements carte et doublons ──
+    /** paiements carte pas encore prélevés à la date d (ceux de la pastille 💳) */
+    fun carteEnCours(s: St, d: String): List<Tx> = s.tx.filter { isCard(it) && it.date <= d && debitDate(it.date) > d }
+        .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.id })
+
+    /**
+     * doublons possibles parmi des dépenses : même montant, et même jour ou même commerçant à 3 jours près.
+     * ignores : paires « a-b » marquées « pas un doublon ».
+     */
+    fun doublonsPossibles(s: St, L: List<Tx>, ignores: Set<String> = emptySet()): List<Pair<Tx, Tx>> {
+        val out = ArrayList<Pair<Tx, Tx>>(); val vus = HashSet<Long>()
+        val tri = L.sortedWith(compareBy<Tx> { it.date }.thenBy { it.id })
+        for (i in tri.indices) for (j in i + 1 until tri.size) {
+            val a = tri[i]; val b = tri[j]
+            if (a.id in vus || b.id in vus) continue
+            if (a.sens != b.sens || kotlin.math.abs(a.montant - b.montant) >= 0.005) continue
+            val ecart = kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(a.date), LocalDate.parse(b.date)))
+            if (ecart > 3) continue
+            val ka = Releve.cle(a.libelle); val kb = Releve.cle(b.libelle)
+            val memeCommerce = ka.isNotEmpty() && kb.any { it in ka }
+            if (!memeCommerce && (ecart > 0 || ka.isNotEmpty() && kb.isNotEmpty())) continue
+            if ("${a.id}-${b.id}" in ignores) continue
+            out += a to b; vus += b.id
+        }
+        return out
+    }
 }

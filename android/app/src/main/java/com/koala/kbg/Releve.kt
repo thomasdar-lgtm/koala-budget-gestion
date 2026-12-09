@@ -149,7 +149,7 @@ object Releve {
         }
     }
 
-    private fun cle(x: String) = plain(x).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.length >= 3 && it != "paypal" }.take(2)
+    internal fun cle(x: String) = plain(x).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.length >= 3 && it != "paypal" }.take(2)
 
     /**
      * dépenses déjà saisies (une saisie ne couvre qu'une ligne lue) :
