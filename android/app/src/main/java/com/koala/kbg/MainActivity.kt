@@ -146,6 +146,21 @@ class MainActivity : FragmentActivity() {
             if (u != null) { Nav.go("saisie"); Nav.open(Sheet.ImportCB(u)) }
             return
         }
+        if ((i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) && i.type == "application/pdf") {   // bulletins partagés depuis Koaladocs
+            @Suppress("DEPRECATION") val uris: List<android.net.Uri> =
+                if (i.action == Intent.ACTION_SEND) listOfNotNull(i.getParcelableExtra(Intent.EXTRA_STREAM))
+                else i.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+            i.action = null
+            if (uris.isEmpty()) return
+            Nav.close(); Nav.page = "paie"; Nav.paieMois = null; Db.dropStaged()
+            if (uris.size == 1) { if (Db.stagePdf(uris[0])) Nav.open(Sheet.PaieEdit(null)) else Nav.notify("Ce fichier n'est pas un PDF", true) }
+            else {
+                val (lots, refus) = Db.stageMany(uris)
+                if (refus > 0) Nav.notify("$refus fichier" + (if (refus > 1) "s ignorés (pas des PDF)" else " ignoré (pas un PDF)"), true)
+                if (lots.isNotEmpty()) { Nav.lot = lots; Nav.open(Sheet.PaieLot) }
+            }
+            return
+        }
         val sens = when (i.action) { "com.koala.kbg.ADD_DEBIT" -> DEBIT; "com.koala.kbg.ADD_CREDIT" -> CREDIT; else -> return }
         i.action = null
         Nav.go("saisie"); Nav.open(Sheet.AddTx(sens))
